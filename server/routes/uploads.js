@@ -1,6 +1,6 @@
 const express = require('express');
 const cloudinary = require('../utils/cloudinary');
-const { requireAuth } = require('../middleware/auth'); // adjust to your actual middleware
+const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
 const ALLOWED_TYPES = ['reports', 'announcements', 'profiles', 'requests'];
