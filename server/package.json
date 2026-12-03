@@ -1,6 +1,6 @@
 {
   "name": "server",
-  "version": "2.2.0",
+  "version": "3.1.1",
   "description": "kaBRGY API",
   "main": "index.js",
   "type": "module",
@@ -13,6 +13,7 @@
   "license": "ISC",
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
+    "cloudinary": "^2.11.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.8",
     "express": "^5.3.0"

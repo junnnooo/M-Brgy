@@ -13,6 +13,7 @@ import accountsRouter from "./routes/accounts.js";
 import barangaysRouter from "./routes/barangays.js";
 import notificationsRouter from "./routes/notifications.js";
 import superRouter from "./routes/super.js";
+import uploadsRouter from "./routes/uploads.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -44,6 +45,7 @@ app.use("/api/accounts", accountsRouter);
 app.use("/api/barangays", barangaysRouter);
 app.use("/api/notifications", notificationsRouter);
 app.use("/api/super", superRouter);
+app.use('/api/uploads', uploadsRouter);
 
 app.use(express.static(path.join(__dirname, "../client")));
 

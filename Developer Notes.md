@@ -5,6 +5,28 @@ This is the Developer Notes Tab that shows the progress of the build and how it 
 as well as the remarks each developers had after their own update.
 
 This will serve as a guide for other developers!
+## Version: 3.1.1 (VERIFICATION OVERHALL PART 1: CLOUDINARY API INTEGRATION)
+Images now go through Cloudinary instead of Supabase. The server signs the upload and the browser sends the image straight to Cloudinary.
+
+    (+) Added server/utils/cloudinary.js
+    (+) Added server/routes/uploads.js
+        >   POST /api/uploads/sign, gives a signature for one upload
+        >   DELETE /api/uploads, deletes an image using its public_id
+    (+) Added api.uploadImage(), api.deleteImage() and api.imageUrl() in client/app/api.js
+    (+) Added a size and type check on images (JPG, PNG, WEBP, 5MB max)
+    (+) Added CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in server/.env
+    (+) Added image_public_id in the Database, next to the image url
+    (+) Residents, Admins and Owners can now upload and delete images
+
+    (↑) Updated index.js (new route /api/uploads)
+    (↑) Updated package.json (cloudinary)
+    (↑) Updated client/app/api.js
+
+    (~) Images are saved in the m-brgy folder in Cloudinary
+    (~) Version tag is now ?v=3.1.1 on style.css, api.js and app.js
+
+    (*) Old images in Supabase are not moved yet, they still show as they are
+    (*) Delete does not check who owns the image yet
 
 ## Version: 3.1.0-f (MOBILE UPDATE PART 6)
 Mobile-first pass on the Resident side, segment (f): login / sign-up, pop-ups and the deactivated screen. This finishes the resident mobile pass.
@@ -40,61 +62,67 @@ Mobile-first pass on the Resident side, segment (e): Track Status, Profile (My a
 ## Version: 3.1.0-d (MOBILE UPDATE PART 4)
 Mobile-first pass on the Resident side, segment (d): Announcements.
 
+    (+) app.js: added expandedAnn, annChipsHidden, annKey(), isAnnExpanded(), toggleAnnouncement(), openAnnouncement(item) and a scroll listener in mounted(). On PC/laptop, tapping a Home slip now also scrolls to that announcement on the Announcements page
+
     (~) Changes in client/app/index.html, style.css and app.js (small additions, listed below)
     (~) Announcement cards on phones show only the category, the date posted and the title. Tap a card (or its arrow) to open the full text, tap again to close it. PC/laptop still shows the full text
     (~) Home announcement cards on phones now show only category, date and title too (the text and the "See more…" prompt from 3.1.0-b are gone). Tapping one opens the Announcements tab, scrolled to that announcement and already opened
     (~) The filter chips (All, Announcement, Schedule, Emergency) are one scrollable row on phones, pinned under the top bar. They hide when scrolling far down and come back when scrolling up
     (+) Emergency announcements are pinned to the top of the list on phones while they are live, with a red edge, a light red background and a "Pinned" label
     (~) Rounded corners and soft shadows on the Announcements page for every screen size: cards, tags and filter chips
-    (+) app.js: added expandedAnn, annChipsHidden, annKey(), isAnnExpanded(), toggleAnnouncement(), openAnnouncement(item) and a scroll listener in mounted(). On PC/laptop, tapping a Home slip now also scrolls to that announcement on the Announcements page
     (~) Every new rule is scoped under .ann-page (this page only), nothing in the admin side or other resident pages changed
     (~) Version tag is now ?v=3.1.0-d on style.css, api.js and app.js
 
 ## Version: 3.1.0-c (MOBILE UPDATE PART 3)
 Mobile-first pass on the Resident side, segment (c): Services, Document request and Report a concern pages.
 
-    (~) Changes in client/app/index.html, style.css and app.js (small additions, listed below)
-    (-) Removed Appointments everywhere on the resident side: the "Schedule an appointment" card on Services, the "Appointments" card and "Book a schedule" tile on Home, the openAppointment() function in app.js, and the wording about booking appointments in the Home notice, help panel, Services intro and user guide. The pickup date and time inside the document request form stay, they are part of the request
-    (~) Services page on phones: the three cards are icon rows with a chevron (Barangay document, Concern or incident report, Track a request or report)
-    (~) Document request and Report forms on phones: every step is its own rounded card with a numbered header (Location, Document type, Your request, Pickup schedule / What happened?)
     (+) Added a collapsed location line on phones, e.g. "Lantic (Barangay 13), City Of Carmona, Cavite", when the location comes from the resident's registered barangay. "Change location" still asks first and then shows the three dropdowns
-    (~) Document types are large tappable rows on phones (58px, 24px checkboxes)
     (+) Added tappable time chips on phones instead of the "Preferred time" dropdown, same field and same values. PC/laptop keeps the dropdown
     (+) Added a sticky "Submit" bar on phones that stays above the bottom bar, it drops down while the keyboard is open
+    (+) app.js: added isPhone (set in mounted()) and locationSummary(form), both display only. They do not change what is submitted
+
+    (~) Changes in client/app/index.html, style.css and app.js (small additions, listed below)
+    (~) Services page on phones: the three cards are icon rows with a chevron (Barangay document, Concern or incident report, Track a request or report)
+    (~) Document request and Report forms on phones: every step is its own rounded card with a numbered header (Location, Document type, Your request, Pickup schedule / What happened?)
+    (~) Document types are large tappable rows on phones (58px, 24px checkboxes)
     (~) Inputs, dropdowns and the textarea are at least 52px tall on phones, text is 16px or larger
     (~) Rounded corners and soft shadows on these three pages for every screen size: form cards, inputs, location box, document picker, notices, panels, buttons, status pills and the Services cards
     (~) Home quick tiles on phones: with Appointments gone there are three, "Request a document" is full width
-    (+) app.js: added isPhone (set in mounted()) and locationSummary(form), both display only. They do not change what is submitted
     (~) Every new rule is scoped under .svc-page (these three pages only), nothing in the admin side or other resident pages changed
     (~) Version tag is now ?v=3.1.0-c on style.css, api.js and app.js
+
+    (-) Removed Appointments everywhere on the resident side: the "Schedule an appointment" card on Services, the "Appointments" card and "Book a schedule" tile on Home, the openAppointment() function in app.js, and the wording about booking appointments in the Home notice, help panel, Services intro and user guide. The pickup date and time inside the document request form stay, they are part of the request
 
 ## Version: 3.1.0-b (MOBILE UPDATE PART 2)
 Mobile-first pass on the Resident side, segment (b): Home page.
 
-    (~) Changes in client/app/index.html and client/app/style.css only, app.js is not touched
     (+) Added a time-based greeting on the Home page ("Good morning," / "Good afternoon," / "Good evening,") in small yellow text, with the resident's first name large and white below it (phones only)
     (+) Added four quick-action tiles on Home: Request a document, Book a schedule, Track status, Report a concern (phones only)
     (+) Added a notice on Home for residents who are not verified yet, explaining to visit the barangay hall with a valid ID (phones only, message only)
     (+) Added a "Swipe to see more" hint under the announcement cards (phones only)
     (+) Added a "See more…" prompt on announcement cards whose text is longer than the card, the whole card still opens Announcements (phones only)
+
+    (~) Changes in client/app/index.html and client/app/style.css only, app.js is not touched
     (~) The headline "Get barangay business done from home." is a smaller supporting line under the name on phones
     (~) The barangay name is a quiet outlined chip with a pin icon on phones, PC/laptop keeps the yellow plate
     (~) The announcement board is now a swipeable row of cards on phones, all the same height with the text starting at the top, titles stop at 3 lines and the text at 2 lines. The pinned paper look stays on PC/laptop
     (~) The Home hero is shorter on phones: the long intro text and the two buttons are hidden, the tiles replace them
     (~) The four status numbers are now soft cards on phones, hall info is one rounded card
     (~) Rounded corners and soft shadows on the resident Home for every screen size: barangay plate, hero buttons, announcement board and slips, tags, status numbers and the help panel
-    (-) The "Services for your community" list is hidden on phones, the quick-action tiles replace it. It is unchanged on PC/laptop
     (~) Every new rule is scoped under .hero-wrap (resident Home only), nothing in the admin side or other resident pages changed
     (~) Version tag is now ?v=3.1.0-b on style.css, api.js and app.js
+
+    (-) The "Services for your community" list is hidden on phones, the quick-action tiles replace it. It is unchanged on PC/laptop
 
 ## Version: 3.1.0-a (MOBILE UPDATE PART 1)
 Mobile-first pass on the Resident side, done in segments. Phones only (640px and below), tablet and desktop are untouched.
     Segment (a): Global shell
 
-    (~) Changes in client/app/index.html and client/app/style.css only, app.js is not touched
     (+) Added a bottom navigation bar for residents on phones: Home, Updates (Announcements), Services, Track, Profile
     (+) Added a "MOBILE APP LAYER" block at the very end of style.css, everything in it sits inside @media (max-width: 640px)
     (+) Added viewport-fit=cover to the viewport meta tag so iPhones keep the bar above the home indicator
+
+    (~) Changes in client/app/index.html and client/app/style.css only, app.js is not touched
     (~) The top bar is now one slim row on phones, the Home / Announcements / Services tabs moved to the bottom bar
     (~) The avatar menu on phones only keeps Log out, Profile and Track Status moved to the bottom bar
     (~) Bell and avatar buttons are now 44px on phones, the notification list never grows taller than the screen
@@ -104,12 +132,12 @@ Mobile-first pass on the Resident side, done in segments. Phones only (640px and
     (~) Version tag is now ?v=3.1.0-a on style.css, api.js and app.js
 
 ## Version: 3.0.0-e (MAJOR OVERHAUL UPDATE PART 5)
+    (+) Super Admin Can Now Create Admins With Specific Access To Specific Sections Of The Admin Table
+    (+) Added a Resident Details In Resident Account
 
     (~) Huge Changes in client/app/index.html, client/app/api.js, client/app/app.js, client/app/sytle.css to accomodate new changes in the Admin Panel
     (~) Revamped the Sidebar Navigation in Admin Panel
     (~) Renamed Resident Verification to Resident Accounts
-    (+) Super Admin Can Now Create Admins With Specific Access To Specific Sections Of The Admin Table
-    (+) Added a Resident Details In Resident Account
 
 
 ## Version: 3.0.0-d (MAJOR OVERHAUL UPDATE PART 4)
@@ -130,12 +158,14 @@ Task 4 of the port, done in sections:
     (+) Added POST /api/accounts/:id/warnings/:warningId/lift and DELETE /api/accounts/:id/warnings/:warningId (own barangay only)
     (+) Added account_warnings.cleared_by and cleared_reason in the Database (values: reactivated, lifted), a reactivation marks its cleared warnings "reactivated"
     (+) Added a History link next to the Warnings pill so the history is easier to find
+
     (~) The maintenance tools know the new cleared_by link (the setup SQL file includes it)
 
     Section 3: Full resident details
     (+) Added a ">" arrow at the far right of every resident row (Resident verification, the Deactivated list and Account modification > Residents), it opens a new Resident details page with a Back button
     (+) The page shows the personal details (first, middle, last name, email, contact, address), the account (barangay, verification, created, account ID), the standing (active or deactivated and why, warnings with Current warnings and Warning history buttons, appeal) and the activity (document requests and concern reports)
     (+) Added GET /api/accounts/:id (own barangay only, Staff, Super Admin and Owner)
+
     (~) An id that is not a valid id now gives "Resident not found" (404) instead of a database error, for every resident route
     (~) Version tag is now ?v=3.0.0-d
 
