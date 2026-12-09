@@ -3,13 +3,14 @@ const API_URL = location.port === "5173" ? "http://localhost:3000/api" : "/api";
 const ACCESS_KEY = "kabrgy_access_token";
 const REFRESH_KEY = "kabrgy_refresh_token";
 
+// Image upload limits (also enforce these in your Cloudinary upload preset / server)
 const MAX_IMAGE_MB = 5;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const api = {
   accessToken: localStorage.getItem(ACCESS_KEY),
   refreshToken: localStorage.getItem(REFRESH_KEY),
-  onAuthLost: null,
+  onAuthLost: null, // set by the app: called when the session can't be renewed
 
   setTokens({ access_token, refresh_token }) {
     this.accessToken = access_token;
@@ -46,15 +47,15 @@ const api = {
         body: JSON.stringify({ refresh_token: this.refreshToken }),
       });
     } catch (e) {
-      return false;
+      return false; // network problem: keep the session, the next request will try again
     }
 
     if (res.status === 401 || res.status === 403) {
-      this.clearTokens();
+      this.clearTokens(); // the server rejected the token: the session is really over
       if (this.onAuthLost) this.onAuthLost();
       return false;
     }
-    if (!res.ok) return false;
+    if (!res.ok) return false; // temporary server problem: keep the session
 
     try {
       this.setTokens(await res.json());
@@ -95,6 +96,8 @@ const api = {
     return data;
   },
 
+  // Fetches a private photo with the login token and returns a temporary browser link for it.
+  // (An <img> tag can't send the token, so the photo is fetched here first.) Call URL.revokeObjectURL when done.
   async blob(path, retry = true) {
     const headers = this.accessToken ? { Authorization: `Bearer ${this.accessToken}` } : {};
     let res;
@@ -117,7 +120,13 @@ const api = {
   put(path, body = {}) { return this.request(path, { method: "PUT", body }); },
   del(path) { return this.request(path, { method: "DELETE" }); },
 
+  // ---------------------------------------------------------------------------
   // Cloudinary images
+  // ---------------------------------------------------------------------------
+
+  // Uploads one image straight to Cloudinary using a signature from our server.
+  // `type` must be one of the folders the server allows (e.g. "reports", "announcements",
+  // "profiles", "requests"). Returns { url, publicId } - save BOTH in Supabase.
   async uploadImage(file, type) {
     if (!file) throw new Error("No file selected.");
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
@@ -127,8 +136,10 @@ const api = {
       throw new Error(`Image is too large (max ${MAX_IMAGE_MB} MB).`);
     }
 
+    // 1) Ask our server for a signature (goes through the normal auth + token refresh)
     const sig = await this.post("/uploads/sign", { type });
 
+    // 2) Send the file directly to Cloudinary (no Authorization header here!)
     const form = new FormData();
     form.append("file", file);
     form.append("api_key", sig.apiKey);
@@ -153,10 +164,13 @@ const api = {
     return { url: data.secure_url, publicId: data.public_id };
   },
 
+  // Deletes an image by its Cloudinary public_id (the server checks who is allowed to).
   deleteImage(publicId) {
     return this.request("/uploads", { method: "DELETE", body: { publicId } });
   },
 
+  // Phone cameras make 4 to 8 MB pictures. Shrinks a big photo to 1600px at most (JPG) before it is sent,
+  // so it stays under the 5 MB limit. A small photo, or one that can't be shrunk here, is sent as it is.
   async prepareImage(file) {
     if (!file || file.size <= 800 * 1024) return file;
     try {
@@ -172,6 +186,7 @@ const api = {
         return new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.jpg`, { type: "image/jpeg" });
       }
     } catch (e) {
+      /* send the original photo */
     }
     return file;
   },

@@ -35,7 +35,7 @@ const saveDismissed = (map) => {
   }
 };
 
-// Notification sounds
+// Notification sounds (paths are relative to client/app/index.html)
 const SOUNDS = {
   regular: new Audio("../assets/sound/Notif_Sound.wav"),
   emergency: new Audio("../assets/sound/Emergency_Notif_Sound.wav"),
@@ -87,6 +87,7 @@ const TIME_SLOTS = [
   { value: "15:00", label: "3:00 PM" },
 ];
 
+// Reaching one of these statuses is final: the item is moved to the archive automatically.
 const FINAL_STATUS = {
   doc: ["Completed", "Rejected"],
   report: ["Resolved", "Rejected"],
@@ -119,8 +120,8 @@ const SECTION_INFO = [
 // which admin page needs which section
 const PAGE_SECTION = { request: "requests", report: "reports", verifications: "residents", resident: "residents", review: "residents", documents: "requests", reports: "reports", posts: "announcements", settings: "settings" };
 const SIDEBAR_KEY = "kabrgy_sidebar_collapsed";
-const SIDEBAR_UNPIN_MS = 2500;
-const SIDEBAR_LEAVE_MS = 700;
+const SIDEBAR_UNPIN_MS = 2500; // after un-pinning, the panel stays open this long, then retracts
+const SIDEBAR_LEAVE_MS = 700; // after the pointer/focus leaves an unpinned panel
 const loadSidebar = () => {
   try {
     return localStorage.getItem(SIDEBAR_KEY) === "1";
@@ -178,9 +179,12 @@ createApp({
       resident: blankResident(),
       verif: blankVerif(),
       contactEdit: { open: false, value: "", busy: false },
+      // Account update request (verified resident): the latest status, and the form
       upd: { status: null, open: false, form: {}, reason: "", busy: false, error: "" },
+      // Account update requests waiting for staff (and the one being rejected)
       updRequests: [],
       updReject: null,
+      // Clear Cache (Barangay settings, Super Admin, testing only)
       cacheBox: { open: false, confirm: "", busy: false, error: "" },
       settings: defaultSettings(),
 
@@ -202,6 +206,7 @@ createApp({
       authMode: "login",
       authError: "",
       showPw: { login: false, signup: false, confirm: false, cpCurrent: false, cpNew: false, cpConfirm: false },
+      // Change Password (temporary password -> new password)
       changeForm: blankChange(),
       changeError: "",
       changeBusy: false,
@@ -224,7 +229,7 @@ createApp({
       detailPhotoError: false,
       postForm: blankPost(),
 
-      // Admin tables: search by email + Active / Archived views
+      // admin tables: search by email + Active / Archived views
       verifSearch: "",
       docSearch: "",
       reportSearch: "",
@@ -244,6 +249,8 @@ createApp({
       trackLoading: false,
       trackSeq: 0,
       trackedItem: null,
+      trackPhotoUrls: [], // the resident's own photos of the tracked concern report
+      trackPhotoError: false,
       docStatusFilter: "All",
       reportStatusFilter: "All",
       docExpanded: false,
@@ -1243,6 +1250,7 @@ createApp({
       this.trackLoading = false;
       this.trackedItem = null;
       this.trackSeq++;
+      this.freeTrackPhotos();
       this.notifOpen = false;
       this.menuOpen = false;
       this.verifSearch = this.docSearch = this.reportSearch = "";
@@ -1384,7 +1392,7 @@ createApp({
         Object.assign(this.reportForm, home);
       }
     },
-    openReportForm() {
+    openReport() {
       this.page = "report";
       this.lockReportLocation();
       this.prepareForm(this.reportForm);
@@ -1444,6 +1452,7 @@ createApp({
       const seq = ++this.trackSeq;
       this.trackSearched = true;
       this.trackedItem = null;
+      this.freeTrackPhotos();
       // Phones: bring the result into view (the Track buttons in the lists are far below it)
       if (this.isPhone) {
         this.$nextTick(() => {
@@ -1458,12 +1467,39 @@ createApp({
       this.trackLoading = true;
       try {
         const data = await api.get(`${kind === "report" ? "/reports" : "/requests"}/${ref.canonical}`);
-        if (seq === this.trackSeq) this.trackedItem = { kind, data };
+        if (seq === this.trackSeq) {
+          this.trackedItem = { kind, data };
+          if (kind === "report") this.loadTrackPhotos(data.id, data.photo_count || 0, seq);
+        }
       } catch (e) {
         if (e.status !== 404 && seq === this.trackSeq) this.notify(e.message);
       } finally {
         if (seq === this.trackSeq) this.trackLoading = false;
       }
+    },
+
+    // the photos are private: the server checks the report is yours, then sends each one as a blob
+    async loadTrackPhotos(id, count, seq) {
+      this.freeTrackPhotos();
+      this.trackPhotoError = false;
+      const urls = [];
+      for (let n = 1; n <= Math.min(count, 3); n++) {
+        try {
+          urls.push(await api.blob(`/uploads/report/${id}/${n}`));
+        } catch (e) {
+          this.trackPhotoError = true;
+          urls.push("");
+        }
+        if (seq !== this.trackSeq || !this.trackedItem) {
+          urls.forEach((u) => u && URL.revokeObjectURL(u));
+          return;
+        }
+        this.trackPhotoUrls = urls.slice();
+      }
+    },
+    freeTrackPhotos() {
+      this.trackPhotoUrls.forEach((u) => u && URL.revokeObjectURL(u));
+      this.trackPhotoUrls = [];
     },
 
     async refreshTracked() {
@@ -1482,6 +1518,8 @@ createApp({
 
     closeTrack() {
       this.trackSeq++;
+      this.freeTrackPhotos();
+      this.zoomPhoto = null;
       this.trackSearched = false;
       this.trackLoading = false;
       this.trackedItem = null;
@@ -2248,13 +2286,13 @@ createApp({
       const s = steps[item.status];
       return s ? { status: s[0], label: s[1] } : null;
     },
-    openRequest(id, from) {
+    openRequestDetail(id, from) {
       this.detailView = { kind: "doc", id, from };
       this.detailTab = "details";
       this.zoomPhoto = null;
       this.adminPage = "request";
     },
-    openReport(id, from) {
+    openReportDetail(id, from) {
       this.detailView = { kind: "report", id, from };
       this.detailTab = "details";
       this.zoomPhoto = null;

@@ -5625,3 +5625,281 @@ tr.row-link:focus-visible {
   font-size: 1.6rem;
   line-height: 1;
 }
+
+/* 3.2.1-n: Track status. Photos you sent (all screens) */
+.track-photos {
+  margin: 4px 0 18px;
+}
+.track-photos h4 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+.track-photos h4 small {
+  color: var(--muted);
+  font-weight: 600;
+}
+.track-placeholder {
+  display: none;
+}
+
+/* 3.2.1-n: Track status on PC only. Phones and tablets keep the layout they had. */
+@media (min-width: 1100px) {
+  .me-page.track-page {
+    display: grid;
+    grid-template-columns: 440px minmax(0, 1fr);
+    column-gap: 32px;
+    row-gap: 20px;
+    align-items: start;
+    max-width: 1180px;
+  }
+  .track-page > .page-title {
+    grid-column: 1;
+    margin-bottom: 0;
+    padding-bottom: 16px;
+  }
+  .track-page > .page-title h1 {
+    font-size: 2.4rem;
+  }
+  .track-page > .page-title p {
+    font-size: 0.95rem;
+  }
+  .track-page > .track-form {
+    grid-column: 1;
+    margin-bottom: 0;
+    padding: 20px 22px;
+  }
+  .track-page > .below-panel {
+    grid-column: 1;
+    margin-top: 0;
+    padding: 20px 22px;
+  }
+  .track-page > .below-panel h3 {
+    font-size: 1.1rem;
+  }
+
+  /* the big details panel on the right, next to all the lists */
+  .track-page > .tracking-result,
+  .track-page > .track-placeholder {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    align-self: stretch;
+    min-height: 560px;
+    margin: 0;
+    padding: 32px 36px;
+  }
+  .track-page > .tracking-result {
+    position: sticky;
+    top: 24px;
+    align-self: start;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+  }
+  .track-page .tracking-result h3 {
+    font-size: 1.9rem;
+  }
+  .track-page .tracking-result .timeline {
+    margin: 22px 0;
+  }
+  .track-page .track-photos .photo-slots {
+    gap: 16px;
+  }
+  .track-page > .track-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: transparent;
+    border: 2px dashed var(--line);
+    box-shadow: none;
+    text-align: center;
+    color: var(--muted);
+  }
+  .track-placeholder-icon {
+    display: grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    margin-bottom: 8px;
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    font-size: 2rem;
+    color: var(--ink);
+  }
+  .track-placeholder h3 {
+    margin: 0;
+    font-size: 1.3rem;
+    color: var(--ink);
+  }
+  .track-placeholder p {
+    max-width: 360px;
+    margin: 0;
+  }
+
+  /* the open item is marked in the list */
+  .track-page .record-row {
+    border-left: 3px solid transparent;
+    padding-left: 10px;
+  }
+  .track-page .record-row.is-open {
+    border-left-color: var(--sign);
+    background: #fffaf0;
+  }
+}
+
+/* 3.2.1-o: Track status lists. Phones keep their old layout (the wrapper does nothing there). */
+.track-list {
+  display: contents;
+}
+@media (min-width: 1100px) {
+  .track-page .track-list {
+    display: block;
+    max-height: 330px; /* about 4 rows, then the list scrolls inside its own box */
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    margin-right: -6px;
+    padding-right: 6px;
+  }
+}
+
+/* 3.2.1-q: Track status on PC. Everything fits the screen, so no page scrolling. Only the two lists scroll inside their boxes. */
+@media (min-width: 1100px) and (min-height: 700px) {
+  .me-page.track-page {
+    height: calc(100vh - var(--header-h, 78px) - 40px);
+    height: calc(100dvh - var(--header-h, 78px) - 40px);
+    grid-template-rows: auto auto minmax(0, 1fr) minmax(0, 1fr);
+    row-gap: 14px;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin-top: 20px;
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+  .track-page > .page-title {
+    padding-bottom: 10px;
+  }
+  .track-page > .page-title h1 {
+    font-size: 2rem;
+    margin-bottom: 4px;
+  }
+  .track-page > .page-title p {
+    font-size: 0.85rem;
+    line-height: 1.4;
+    margin: 0;
+  }
+  .track-page > .track-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+    align-items: end;
+    padding: 14px 18px;
+  }
+  .track-page > .track-form .btn {
+    margin: 0;
+    white-space: nowrap;
+  }
+  .track-page > .below-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    align-self: stretch;
+    align-items: center;
+    min-height: 0;
+    overflow: hidden;
+    padding: 14px 18px;
+  }
+  .track-page > .below-panel > * {
+    grid-column: 1 / -1;
+  }
+  .track-page > .below-panel > h3 {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0 0 8px;
+  }
+  .track-page > .below-panel > .status-dropdown {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0 0 8px;
+  }
+  .track-page > .below-panel .status-select {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    min-height: 0;
+  }
+  .track-page .below-panel .track-list {
+    grid-row: 2;
+    align-self: stretch;
+    min-height: 0;
+    max-height: none;
+  }
+  .track-page .below-panel > .see-toggle,
+  .track-page .below-panel > .empty-state {
+    grid-row: 3;
+  }
+  .track-page > .tracking-result,
+  .track-page > .track-placeholder {
+    min-height: 0;
+    height: 100%;
+    max-height: none;
+    top: 0;
+  }
+  .track-page > .tracking-result {
+    align-self: stretch;
+    position: static;
+    overflow-y: auto;
+  }
+  .track-page > .track-form {
+    padding: 12px 16px;
+  }
+  .track-page > .track-form label {
+    margin: 0;
+    font-size: 0.85rem;
+  }
+  .track-page > .track-form input {
+    margin-top: 4px;
+    padding: 8px 12px;
+  }
+  .track-page > .track-form .btn {
+    padding-top: 9px;
+    padding-bottom: 9px;
+  }
+  .track-page .below-panel > .status-dropdown {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .track-page .below-panel .status-select {
+    flex: 0 0 auto;
+    width: 150px;
+    margin: 0;
+    padding: 5px 10px;
+    font-size: 0.9rem;
+  }
+  .track-page .below-panel > .see-toggle {
+    margin-top: 6px;
+    padding: 5px;
+    font-size: 0.85rem;
+  }
+  .me-page.track-page {
+    grid-template-columns: 520px minmax(0, 1fr);
+    max-width: 1260px;
+  }
+  .track-page > .page-title p {
+    display: none;
+  }
+  .track-page > .page-title {
+    padding-bottom: 8px;
+  }
+  .track-page > .below-panel > h3 {
+    padding-right: 12px;
+    white-space: nowrap;
+  }
+  .track-page .below-panel .record-row {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .track-page .below-panel .record-row b {
+    font-size: 0.98rem;
+  }
+}

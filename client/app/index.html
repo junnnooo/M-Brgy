@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=3.2.1-m" />
+  <link rel="stylesheet" href="style.css?v=3.2.1-q" />
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 </head>
 <body>
@@ -373,7 +373,7 @@
               <span class="qt-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
               <span>Track status</span>
             </button>
-            <button type="button" class="quick-tile" @click="openReportForm">
+            <button type="button" class="quick-tile" @click="openReport">
               <span class="qt-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg></span>
               <span>Report a concern</span>
             </button>
@@ -483,7 +483,7 @@
 
           </button>
           
-          <button class="service-card" @click="openReportForm">
+          <button class="service-card" @click="openReport">
             <b>Report a concern</b>
             <p>Let the barangay know about local issues.</p>
 
@@ -590,7 +590,7 @@
 
         </button>
         
-        <button class="service-card" @click="openReportForm">
+        <button class="service-card" @click="openReport">
           <span class="svc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg></span>
           
           <b>Concern or incident report</b>
@@ -898,7 +898,7 @@
 
     </section>
 
-    <section v-else-if="page==='track'" class="page-container narrow-container me-page">
+    <section v-else-if="page==='track'" class="page-container narrow-container me-page track-page">
       <div class="page-title">
 
         <h1>Track status</h1>
@@ -915,6 +915,12 @@
         <button class="btn btn-primary" type="submit">Track →</button>
       
       </form>
+
+      <div v-if="!trackSearched" class="panel track-placeholder" aria-hidden="true">
+        <div class="track-placeholder-icon">⌕</div>
+        <h3>Nothing selected yet</h3>
+        <p>Pick one of your requests or reports on the left, or type a reference number, and its full details and progress will show here.</p>
+      </div>
 
       <div v-if="trackSearched" class="panel tracking-result"><div class="tracking-toolbar">
 
@@ -947,6 +953,16 @@
           
           </div>
           
+          <div v-if="trackedItem.data.photo_count" class="track-photos">
+            <h4>Photos you sent <small>({{trackedItem.data.photo_count}})</small></h4>
+            <ul class="photo-slots">
+              <li v-for="n in trackedItem.data.photo_count" :key="n">
+                <button v-if="trackPhotoUrls[n-1]" type="button" class="photo-slot has-photo" @click="zoomPhoto=trackPhotoUrls[n-1]" :aria-label="'Enlarge photo '+n"><img :src="trackPhotoUrls[n-1]" :alt="'Photo '+n+' you sent with this report'" loading="lazy" /></button>
+                <div v-else class="photo-slot is-empty"><span>{{trackPhotoError ? 'Not available' : 'Loading…'}}</span></div>
+              </li>
+            </ul>
+          </div>
+
           <div v-if="trackedItem.data.status==='Rejected'" class="reject-box" role="alert">
             <b>This report was rejected</b>
             <p>
@@ -1047,7 +1063,8 @@
 
         </div>
         
-        <div v-for="r in visibleRequests" :key="r.id" class="record-row">
+        <div class="track-list">
+        <div v-for="r in visibleRequests" :key="r.id" class="record-row" :class="{'is-open': trackSearched && trackedItem && trackedItem.data.ref===r.ref}">
 
           <div>
 
@@ -1060,6 +1077,7 @@
           <span class="status-pill" :class="statusClass(r.status)">{{r.status}}</span>
           <button class="text-link" @click="trackId=r.ref;trackSearch()">Track →</button>
 
+        </div>
         </div>
         
         <div v-if="!residentRequests.length" class="empty-state">Your document requests will appear here.</div>
@@ -1088,7 +1106,8 @@
 
         </div>
         
-        <div v-for="r in visibleReports" :key="r.id" class="record-row">
+        <div class="track-list">
+        <div v-for="r in visibleReports" :key="r.id" class="record-row" :class="{'is-open': trackSearched && trackedItem && trackedItem.data.ref===r.ref}">
 
           <div>
 
@@ -1102,6 +1121,7 @@
           <button class="text-link" @click="trackId=r.ref;trackSearch()">Track →</button>
         
         </div>
+        </div>
         
         <div v-if="!residentReports.length" class="empty-state">Your submitted reports will appear here.</div>
         <div v-else-if="!filteredResidentReports.length" class="empty-state">No concern reports with the status “{{reportStatusFilter}}”.</div>
@@ -1111,6 +1131,12 @@
       
       </div>
     
+    
+      <div v-if="zoomPhoto && page==='track'" class="photo-zoom" role="dialog" aria-label="Photo" @click="zoomPhoto=null">
+        <img :src="zoomPhoto" alt="Enlarged photo" />
+        <button type="button" class="btn btn-ghost" @click="zoomPhoto=null">Close</button>
+      </div>
+
     </section>
 
     <section v-else-if="page==='account'" class="page-container narrow-container me-page profile-page">
@@ -1675,7 +1701,7 @@
             </div>
 
             <div class="dash-list">
-            <div v-for="r in activeRequests.slice(0,5)" :key="r.id" class="record-row row-link" tabindex="0" role="link" :aria-label="'Open request '+r.ref" @click="openRequest(r.id,'overview')" @keydown.enter.self="openRequest(r.id,'overview')" :title="[r.barangay, r.municipality, r.province].filter(Boolean).join(', ')">
+            <div v-for="r in activeRequests.slice(0,5)" :key="r.id" class="record-row row-link" tabindex="0" role="link" :aria-label="'Open request '+r.ref" @click="openRequestDetail(r.id,'overview')" @keydown.enter.self="openRequestDetail(r.id,'overview')" :title="[r.barangay, r.municipality, r.province].filter(Boolean).join(', ')">
               <div>
                 <b>{{r.type}}</b>
                 <small>{{r.name}} · {{r.ref}}</small>
@@ -1694,7 +1720,7 @@
             </div>
 
             <div class="dash-list">
-            <div v-for="r in activeReports.slice(0,5)" :key="r.id" class="record-row row-link" tabindex="0" role="link" :aria-label="'Open report '+r.ref" @click="openReport(r.id,'overview')" @keydown.enter.self="openReport(r.id,'overview')" :title="[r.barangay, r.municipality, r.province].filter(Boolean).join(', ')">
+            <div v-for="r in activeReports.slice(0,5)" :key="r.id" class="record-row row-link" tabindex="0" role="link" :aria-label="'Open report '+r.ref" @click="openReportDetail(r.id,'overview')" @keydown.enter.self="openReportDetail(r.id,'overview')" :title="[r.barangay, r.municipality, r.province].filter(Boolean).join(', ')">
               <div>
                 <b>{{r.category}}</b>
                 <small>{{r.location}} · {{r.ref}}</small>
@@ -2567,7 +2593,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="r in filteredRequests" :key="r.id" class="row-link" tabindex="0" role="link" :aria-label="'Open request '+r.ref" :class="{'row-selected':docSelected.includes(r.id)}" @click="openRequest(r.id,'documents')" @keydown.enter.self="openRequest(r.id,'documents')">
+              <tr v-for="r in filteredRequests" :key="r.id" class="row-link" tabindex="0" role="link" :aria-label="'Open request '+r.ref" :class="{'row-selected':docSelected.includes(r.id)}" @click="openRequestDetail(r.id,'documents')" @keydown.enter.self="openRequestDetail(r.id,'documents')">
                 <td class="check-cell" @click.stop>
                   <input type="checkbox" v-model="docSelected" :value="r.id" :aria-label="'Select '+r.ref" />
                 </td>
@@ -2668,7 +2694,7 @@
             </thead>
             
             <tbody>
-              <tr v-for="r in filteredReports" :key="r.id" class="row-link" tabindex="0" role="link" :aria-label="'Open report '+r.ref" :class="{'row-selected':reportSelected.includes(r.id)}" @click="openReport(r.id,'reports')" @keydown.enter.self="openReport(r.id,'reports')">
+              <tr v-for="r in filteredReports" :key="r.id" class="row-link" tabindex="0" role="link" :aria-label="'Open report '+r.ref" :class="{'row-selected':reportSelected.includes(r.id)}" @click="openReportDetail(r.id,'reports')" @keydown.enter.self="openReportDetail(r.id,'reports')">
                 <td class="check-cell" @click.stop>
                   <input type="checkbox" v-model="reportSelected" :value="r.id" :aria-label="'Select '+r.ref" />
                 </td>
@@ -3144,8 +3170,8 @@
 
 </div>
 
-<script src="api.js?v=3.2.1-m"></script>
-<script src="app.js?v=3.2.1-m"></script>
+<script src="api.js?v=3.2.1-q"></script>
+<script src="app.js?v=3.2.1-q"></script>
 
 </body>
 </html>
