@@ -1384,7 +1384,7 @@ createApp({
         Object.assign(this.reportForm, home);
       }
     },
-    openReport() {
+    openReportForm() {
       this.page = "report";
       this.lockReportLocation();
       this.prepareForm(this.reportForm);
