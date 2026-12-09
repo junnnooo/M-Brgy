@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=3.1.0-f" />
+  <link rel="stylesheet" href="style.css?v=3.2.1-m" />
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 </head>
 <body>
@@ -76,7 +76,7 @@
             <b>{{ residentName || 'Resident' }}</b>
             <small>{{ resident.email }}</small>
           </div>
-          <button role="menuitem" :class="{active:page==='account'}" @click="menuGo('account')">
+          <button role="menuitem" :class="{active:page==='account' || page==='verify'}" @click="menuGo('account')">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
             Profile
           </button>
@@ -358,9 +358,10 @@
             <button class="btn btn-light" @click="page='announcements'">Read announcements</button>
           </div>
 
-          <div v-if="!resident.verified" class="verify-note m-only" role="note">
-            <b>Your account is not verified yet</b>
-            <span>Visit the barangay hall with a valid ID or proof of address. Only verified accounts can request documents.</span>
+          <div v-if="!resident.verified" class="verify-note verify-banner" role="note">
+            <b>{{ verifyNote.title }}</b>
+            <span>{{ verifyNote.text }}</span>
+            <button type="button" class="btn btn-primary" @click="menuGo('account')">{{ verifyNote.button }}</button>
           </div>
 
           <div class="quick-tiles m-only">
@@ -440,7 +441,7 @@
       
       <div>
         <span>
-          <b>{{ resident.verified?'Verified':'Pending' }}</b>
+          <b>{{ profileStatus.short }}</b>
           <small>Resident status</small>
         </span>
       </div>
@@ -609,21 +610,10 @@
       
       </div>
       
-      <div v-if="!resident.verified" class="notice-card">
-        <span class="notice-symbol">i</span>
-        
-        <div>
-
-          <b>Need to request a document?</b>
-          <p>
-            Your account must be verified by barangay staff in person. 
-            Complete your resident profile and visit the barangay hall with a valid ID or proof of address.
-          </p>
-          
-          <button class="text-link" @click="page='account'">View resident account →</button>
-        
-        </div>
-      
+      <div v-if="!resident.verified" class="verify-banner" role="note">
+        <b>{{ verifyNote.title }}</b>
+        <span>{{ verifyNote.text }}</span>
+        <button type="button" class="btn btn-primary" @click="menuGo('account')">{{ verifyNote.button }}</button>
       </div>
     
     </section>
@@ -638,18 +628,10 @@
       
       </div>
       
-      <div v-if="!resident.verified" class="notice-card">
-        <span class="notice-symbol">!</span>
-
-        <div>
-          
-          <b>Resident verification required</b>
-          <p>Only verified residents can request documents. Please complete your profile and visit the barangay hall for one-time in-person verification.</p>
-          
-          <button class="btn btn-primary" @click="page='account'">Go to my account</button>
-
-        </div>
-
+      <div v-if="!resident.verified" class="verify-banner" role="note">
+        <b>{{ verifyNote.title }}</b>
+        <span>{{ verifyNote.text }}</span>
+        <button type="button" class="btn btn-primary" @click="menuGo('account')">{{ verifyNote.button }}</button>
       </div>
       
       <form v-else class="form-card" @submit.prevent="submitDocument">
@@ -789,7 +771,13 @@
         <p>Help improve the community by sharing an issue that needs attention.</p>
       </div>
       
-      <form class="form-card" @submit.prevent="submitReport">
+      <div v-if="!resident.verified" class="verify-banner" role="note">
+        <b>{{ verifyNote.title }}</b>
+        <span>{{ verifyNote.text }}</span>
+        <button type="button" class="btn btn-primary" @click="menuGo('account')">{{ verifyNote.button }}</button>
+      </div>
+
+      <form v-else class="form-card" @submit.prevent="submitReport">
         <div class="form-step">
         <div class="location-picker">
           <div class="location-head">
@@ -852,6 +840,25 @@
         <label>Description
           <textarea v-model="reportForm.description" required rows="4" placeholder="Describe what happened and what needs attention"></textarea>
         </label>
+
+        <div class="photo-field">
+          <p class="photo-field-title">Photos of the concern <small>(required, 1 to 3)</small></p>
+          <ul class="photo-slots">
+            <li v-for="(p, i) in reportPhotos" :key="p.id">
+              <div class="photo-slot has-photo"><img :src="p.url" :alt="'Photo '+(i+1)+' of the concern'" />
+                <button type="button" class="photo-remove" :disabled="reportBusy" @click="removeReportPhoto(i)" :aria-label="'Remove photo '+(i+1)">×</button>
+              </div>
+            </li>
+            <li v-if="reportPhotos.length < maxReportPhotos">
+              <label class="photo-slot photo-add" :class="{'is-disabled':reportBusy}">
+                <input type="file" accept="image/jpeg,image/png,image/webp" multiple :disabled="reportBusy" @change="addReportPhotos($event)" />
+                <span>＋ Add photo</span>
+              </label>
+            </li>
+          </ul>
+          <p class="photo-hint">Take or choose a clear picture of the concern. JPG, PNG or WEBP, up to 5 MB each. Only you and barangay staff can see them.</p>
+        </div>
+
         </div>
         
         <div class="form-note" :class="{'limit-note':reportLimitReached}">
@@ -865,7 +872,8 @@
         </div>
         <div class="submit-bar">
           <p v-if="reportLimitReached" class="bar-note">Report limit reached</p>
-          <button class="btn btn-primary btn-wide" type="submit" :disabled="reportLimitReached">Submit concern report →</button>
+          <p v-else-if="!reportPhotos.length" class="bar-note">Add at least one photo to send the report</p>
+          <button class="btn btn-primary btn-wide" type="submit" :disabled="reportLimitReached || !reportPhotos.length || reportBusy">{{reportBusy ? 'Uploading photos…' : 'Submit concern report →'}}</button>
         </div>
       
       </form>
@@ -1123,58 +1131,132 @@
         
         </div>
         
-        <span class="status-pill" :class="resident.verified?'status-done':'status-pending'">
-          {{resident.verified?'Verified resident':'Pending verification'}}
+        <span class="status-pill" :class="profileStatus.cls">
+          {{profileStatus.label}}
         </span>
       
       </div>
       
-      <form class="form-card" @submit.prevent="saveProfile">
-        <div class="form-three">
-          
-          <label>First name
-            <input v-model="resident.first_name" required placeholder="First name" />
-          </label>
-          
-          <label>Middle name (optional)
-            <input v-model="resident.middle_name" placeholder="Middle name" />
-          </label>
-          
-          <label>Last name
-            <input v-model="resident.last_name" required placeholder="Last name" />
-          </label>
-        
-        </div>
-        
-        <label>Email address (your login)
-          <input :value="resident.email" type="email" readonly />
-        </label>
-        
-        <label>Home address
-          <input v-model="resident.address" required placeholder="House number, street, barangay" />
-        </label>
-        
-        <label>Contact number
-          <input v-model="resident.contact_number" type="tel" placeholder="09XX XXX XXXX" />
-        </label>
-        
-        <button class="btn btn-primary btn-wide" type="submit">Save profile</button>
-      
-      </form>
-      
-      <div class="notice-card" :class="{'is-verified': resident.verified}">
+      <section class="panel verif-card" aria-labelledby="verifTitle">
 
-        <span class="notice-symbol">i</span>
-        <div>
+        <h2 id="verifTitle">Resident verification</h2>
 
-          <b>One-time on-site verification</b>
-          <p>After saving your profile, visit your barangay hall with a valid ID or proof of address. 
-            An official will review your details and update your verification status.
-          </p>
-
+        <p v-if="!verif.status && !verif.error" class="muted">Loading your verification status...</p>
+        <div v-else-if="!verif.status" class="auth-error" role="alert">
+          {{ verif.error }}
+          <button type="button" class="text-link" @click="loadVerification()">Try again</button>
         </div>
 
-      </div>
+        <template v-else>
+
+          <div v-if="verifState==='verified'" class="verif-box ok" role="status">
+            <b>You are verified</b>
+            <p>You can now request documents and send concern reports.</p>
+            <div class="upd-block">
+              <template v-if="upd.status && upd.status.pending">
+                <b>Account update request waiting for review</b>
+                <ul class="upd-list">
+                  <li v-for="(v,k) in upd.status.pending.new_values" :key="k">{{ updLabel(k) }}: {{ updValue(k, upd.status.pending.old_values[k]) }} → <b>{{ updValue(k, v) }}</b></li>
+                </ul>
+                <button type="button" class="btn btn-ghost" @click="cancelUpdate">Cancel request</button>
+              </template>
+              <template v-else-if="upd.status && upd.status.can_request">
+                <div v-if="upd.status.last && upd.status.last.status==='Rejected'" class="reject-box" role="alert">
+                  <b>Your last update request was not approved</b>
+                  <p>{{ upd.status.last.rejection_reason }}</p>
+                </div>
+                <button v-if="!upd.open" type="button" class="btn btn-ghost" @click="openUpdate">Request a change to my details</button>
+                <form v-else class="upd-form" @submit.prevent="sendUpdate">
+                  <p class="verif-hint">Change only what is wrong. Staff will check it, then your details are updated.</p>
+                  <label>First name <input v-model="upd.form.first_name" required /></label>
+                  <label>Middle name <input v-model="upd.form.middle_name" /></label>
+                  <label>Last name <input v-model="upd.form.last_name" required /></label>
+                  <label>Home address <input v-model="upd.form.address" required /></label>
+                  <label>Birthdate <input v-model="upd.form.birthdate" type="date" :max="today" min="1900-01-01" required /></label>
+                  <label>Sex
+                    <select v-model="upd.form.sex" required><option>Male</option><option>Female</option></select>
+                  </label>
+                  <label>Civil status
+                    <select v-model="upd.form.civil_status" required><option>Single</option><option>Married</option><option>Widowed</option><option>Separated</option><option>Annulled</option></select>
+                  </label>
+                  <label>Why do you need this change?
+                    <textarea v-model="upd.reason" rows="2" maxlength="300" required placeholder="Example: I moved to a new house"></textarea>
+                  </label>
+                  <div v-if="upd.error" class="auth-error" role="alert">{{ upd.error }}</div>
+                  <div class="upd-actions">
+                    <button type="submit" class="btn btn-primary" :disabled="upd.busy">Send request</button>
+                    <button type="button" class="btn btn-ghost" :disabled="upd.busy" @click="upd.open=false">Cancel</button>
+                  </div>
+                </form>
+              </template>
+            </div>
+          </div>
+
+          <div v-else-if="verifState==='pending_review'" class="verif-box wait" role="status">
+            <b>Waiting for review</b>
+            <p>You sent your {{ verif.status.pending.id_type }} and selfie on {{ formatDate(verif.status.pending.date) }}. Barangay staff will check them and you will get a notification.</p>
+          </div>
+
+          <template v-else>
+
+            <div v-if="verif.status.last_rejection" class="reject-box" role="alert">
+              <b>Your last verification was not approved</b>
+              <p>{{ verif.status.last_rejection.reason }}</p>
+            </div>
+
+            <div v-if="verifState==='locked'" class="verif-box stop" role="status">
+              <b>Please wait before sending again</b>
+              <p>You used all {{ verif.status.max_attempts }} tries. You can send again on {{ lockedUntilText }}. You can also visit the barangay hall with a valid ID to be verified.</p>
+            </div>
+
+            <div v-else class="verif-box get-verified-box">
+              <b>Get verified</b>
+              <p>Verify online with your details, a valid ID and a selfie. No need to go to the barangay hall. Only verified accounts can request documents or send concern reports.</p>
+              <p v-if="verif.status.attempts_left < verif.status.max_attempts" class="verif-hint">
+                Tries left: {{ verif.status.attempts_left }} of {{ verif.status.max_attempts }}
+              </p>
+              <button type="button" class="btn btn-primary btn-wide get-verified-btn" @click="openVerify">
+                {{ verif.status.last_rejection ? 'Try again' : 'Get verified' }}
+              </button>
+            </div>
+
+            <p class="verif-alt">Prefer to do it in person? You can still visit your barangay hall with a valid ID or proof of address.</p>
+
+          </template>
+
+        </template>
+
+      </section>
+
+      <section class="panel details-card" aria-labelledby="detailsTitle">
+
+        <h2 id="detailsTitle">Your details</h2>
+        <p class="form-note" role="note">{{ lockedNote }}</p>
+
+        <dl class="detail-list">
+          <div><dt>Full name</dt><dd>{{ residentName || 'Not provided yet' }}</dd></div>
+          <div><dt>Email (your login)</dt><dd>{{ me && me.email }}</dd></div>
+          <div><dt>Home address</dt><dd>{{ (me && me.address) || 'Not provided yet' }}</dd></div>
+          <div><dt>Birthdate</dt><dd>{{ me && me.birthdate ? formatDate(me.birthdate) : 'Not provided yet' }}</dd></div>
+          <div><dt>Sex</dt><dd>{{ (me && me.sex) || 'Not provided yet' }}</dd></div>
+          <div><dt>Civil status</dt><dd>{{ (me && me.civil_status) || 'Not provided yet' }}</dd></div>
+          <div>
+            <dt>Contact number</dt>
+            <dd>
+              <template v-if="!contactEdit.open">
+                <span>{{ (me && me.contact_number) || 'Not provided yet' }}</span>
+                <button type="button" class="text-link contact-edit-link" @click="openContactEdit">Edit</button>
+              </template>
+              <form v-else class="contact-edit" @submit.prevent="saveContact">
+                <input v-model="contactEdit.value" type="tel" placeholder="09XX XXX XXXX" aria-label="Contact number" required />
+                <button type="submit" class="btn btn-primary" :disabled="contactEdit.busy">Save</button>
+                <button type="button" class="btn btn-ghost" :disabled="contactEdit.busy" @click="contactEdit.open=false">Cancel</button>
+              </form>
+            </dd>
+          </div>
+        </dl>
+
+      </section>
 
       <!-- phones only: shortcuts at the bottom of Profile -->
       <div class="profile-links">
@@ -1188,6 +1270,223 @@
           <span>Log out</span>
         </button>
       </div>
+    </section>
+
+    <section v-else-if="page==='verify'" class="page-container narrow-container me-page verify-page">
+
+      <button type="button" class="back-link" @click="leaveVerify">← Back to My account</button>
+
+      <div class="page-title">
+        <h1>Get verified</h1>
+        <p>Four short steps. Barangay staff will check your ID and selfie.</p>
+      </div>
+
+      <p v-if="!verif.status && !verif.error" class="muted">Loading your verification status...</p>
+      <div v-else-if="!verif.status" class="auth-error" role="alert">
+        {{ verif.error }}
+        <button type="button" class="text-link" @click="loadVerification()">Try again</button>
+      </div>
+
+      <section v-else-if="verifState!=='can_submit'" class="panel verif-card">
+        <div class="verif-box" role="status">
+          <b>{{ verifState==='verified' ? 'You are already verified' : (verifState==='pending_review' ? 'Waiting for review' : 'Please wait before sending again') }}</b>
+          <p v-if="verifState==='locked'">You can send again on {{ lockedUntilText }}.</p>
+          <p v-else-if="verifState==='pending_review'">Your ID and selfie are being checked. You will get a notification.</p>
+          <button type="button" class="btn btn-primary" @click="leaveVerify">Back to My account</button>
+        </div>
+      </section>
+
+      <section v-else class="panel verif-card wizard">
+
+        <ol class="verif-steps" aria-label="Verification steps">
+          <li v-for="(label,i) in wizardSteps" :key="label" :class="{done:i+1<verif.step,current:i+1===verif.step}" :aria-current="i+1===verif.step?'step':null">
+            <b>{{ verif.step > i+1 ? '✓' : i+1 }}</b>{{ label }}
+          </li>
+        </ol>
+
+        <p v-if="verif.status.attempts_left < verif.status.max_attempts" class="verif-hint">
+          Tries left: {{ verif.status.attempts_left }} of {{ verif.status.max_attempts }}
+        </p>
+
+        <!-- Step 1: details -->
+        <form v-if="verif.step===1" class="verif-form wizard-step" @submit.prevent="saveDetailsStep">
+          <h2>Your details</h2>
+          <p class="verif-sub">Fill in all of them exactly like your ID. You can still change them in the last step.</p>
+
+          <div class="form-three">
+            <label>First name
+              <input v-model="resident.first_name" required placeholder="First name" />
+            </label>
+            <label>Middle name (optional)
+              <input v-model="resident.middle_name" placeholder="Middle name" />
+            </label>
+            <label>Last name
+              <input v-model="resident.last_name" required placeholder="Last name" />
+            </label>
+          </div>
+
+          <label>Email address (your login)
+            <input :value="resident.email" type="email" readonly />
+          </label>
+
+          <label>Home address
+            <input v-model="resident.address" required placeholder="House number, street, barangay" />
+          </label>
+
+          <div class="form-three">
+            <label>Birthdate
+              <input v-model="resident.birthdate" type="date" :max="today" min="1900-01-01" required />
+            </label>
+            <label>Sex
+              <select v-model="resident.sex" required>
+                <option value="" disabled>Choose</option>
+                <option>Male</option>
+                <option>Female</option>
+              </select>
+            </label>
+            <label>Civil status
+              <select v-model="resident.civil_status" required>
+                <option value="" disabled>Choose</option>
+                <option>Single</option>
+                <option>Married</option>
+                <option>Widowed</option>
+                <option>Separated</option>
+                <option>Annulled</option>
+              </select>
+            </label>
+          </div>
+
+          <label>Contact number
+            <input v-model="resident.contact_number" type="tel" placeholder="09XX XXX XXXX" required />
+          </label>
+
+          <div v-if="verif.error" class="auth-error" role="alert">{{ verif.error }}</div>
+          <div class="verif-nav">
+            <button type="button" class="btn btn-ghost" @click="leaveVerify">Cancel</button>
+            <button type="submit" class="btn btn-primary wizard-next" :disabled="verif.busy">{{ verif.busy ? 'Saving...' : (verif.returnToReview ? 'Save and review' : 'Next: Valid ID') }}</button>
+          </div>
+        </form>
+
+        <!-- Step 2 and 3: photos -->
+        <div v-else-if="verif.step===2 || verif.step===3" class="verif-form wizard-step">
+
+          <template v-if="verif.step===2">
+            <h2>Your valid ID</h2>
+            <label class="verif-field">Kind of ID
+              <select v-model="verif.form.id_type" required>
+                <option value="" disabled>Choose your ID</option>
+                <option v-for="t in idTypes" :key="t" :value="t">{{ t }}</option>
+              </select>
+            </label>
+
+            <template v-if="verif.form.id_type==='Others'">
+              <label class="verif-field">Name of your document
+                <input v-model="verif.form.other_id_name" maxlength="100" required placeholder="Example: Voter's ID, Postal ID" />
+              </label>
+              <p class="verif-hint">Use this if you do not have an ID on the list. A proof of residency, like a bill with your name and address, can also be sent below.</p>
+            </template>
+
+            <ul v-if="verif.form.id_type" class="verif-tips">
+              <li>Use a real, valid ID that is not expired.</li>
+              <li>Take the photos in a bright place. No blur and no glare.</li>
+              <li>JPG, PNG or WEBP only. Big photos are made smaller by themselves.</li>
+            </ul>
+          </template>
+          <template v-else>
+            <h2>Your selfie</h2>
+            <p class="verif-sub">Hold your ID next to your face. Your face and the ID must both be clear.</p>
+          </template>
+
+          <div class="verif-photos">
+            <div v-for="s in stepSlots" :key="s.key" class="verif-photo">
+
+              <b>{{ s.label }} <small v-if="s.optional" class="muted">(optional)</small></b>
+              <p class="muted">{{ s.hint }}</p>
+
+              <div class="verif-drop" :class="{filled: verif.previews[s.key]}">
+                <img v-if="verif.previews[s.key]" :src="verif.previews[s.key]" :alt="s.label + ' preview'" />
+                <span v-else>No photo yet</span>
+              </div>
+
+              <div class="verif-actions">
+                <label class="btn btn-ghost">
+                  {{ verif.files[s.key] ? 'Change photo' : (s.key==='selfie' ? 'Take a selfie' : 'Choose photo') }}
+                  <input class="verif-file" type="file" accept="image/jpeg,image/png,image/webp" :capture="s.key==='selfie' ? 'user' : null" @change="pickPhoto(s.key,$event)" />
+                </label>
+                <label v-if="s.key==='selfie'" class="btn btn-ghost">
+                  From gallery
+                  <input class="verif-file" type="file" accept="image/jpeg,image/png,image/webp" @change="pickPhoto(s.key,$event)" />
+                </label>
+                <button v-if="verif.files[s.key]" type="button" class="text-link" @click="clearPhoto(s.key)">Remove</button>
+              </div>
+
+              <input v-if="s.key==='proof' && verif.files.proof" class="verif-proof-name" v-model="verif.form.proof_name" maxlength="100" placeholder="What is it? Example: Electric bill" aria-label="What is this proof?" />
+
+            </div>
+          </div>
+
+          <div v-if="verif.error" class="auth-error" role="alert">{{ verif.error }}</div>
+          <div class="verif-nav">
+            <button type="button" class="btn btn-ghost" @click="prevStep">Back</button>
+            <button type="button" class="btn btn-primary wizard-next" :disabled="!canNext" @click="nextStep">{{ verif.returnToReview ? 'Save and review' : (verif.step===2 ? 'Next: Selfie' : 'Next: Review') }}</button>
+          </div>
+        </div>
+
+        <!-- Step 4: check everything, last chance to change -->
+        <form v-else class="verif-form wizard-step" @submit.prevent="submitVerification">
+          <h2>Check everything</h2>
+          <p class="verif-sub">This is your last chance to change anything, even the photos. Press Change on the part you want to fix.</p>
+
+          <section class="review-block">
+            <header><h3>Your details</h3><button type="button" class="text-link" @click="editStep(1)">Change</button></header>
+            <dl class="detail-list">
+              <div><dt>Full name</dt><dd>{{ [resident.first_name, resident.middle_name, resident.last_name].filter(Boolean).join(' ') }}</dd></div>
+              <div><dt>Email</dt><dd>{{ resident.email }}</dd></div>
+              <div><dt>Home address</dt><dd>{{ resident.address }}</dd></div>
+              <div><dt>Birthdate</dt><dd>{{ resident.birthdate ? formatDate(resident.birthdate) : '' }}</dd></div>
+              <div><dt>Sex</dt><dd>{{ resident.sex }}</dd></div>
+              <div><dt>Civil status</dt><dd>{{ resident.civil_status }}</dd></div>
+              <div><dt>Contact number</dt><dd>{{ resident.contact_number }}</dd></div>
+            </dl>
+          </section>
+
+          <section class="review-block">
+            <header><h3>Valid ID</h3><button type="button" class="text-link" @click="editStep(2)">Change</button></header>
+            <p><b>{{ verif.form.id_type }}</b><template v-if="verif.form.id_type==='Others' && verif.form.other_id_name"> ({{ verif.form.other_id_name }})</template></p>
+            <div class="review-thumbs">
+              <figure v-for="s in photoSlots.filter(x => x.key!=='selfie' && verif.previews[x.key])" :key="s.key">
+                <img :src="verif.previews[s.key]" :alt="s.label" />
+                <figcaption>{{ s.label }}<template v-if="s.key==='proof' && verif.form.proof_name"> ({{ verif.form.proof_name }})</template></figcaption>
+              </figure>
+            </div>
+          </section>
+
+          <section class="review-block">
+            <header><h3>Selfie</h3><button type="button" class="text-link" @click="editStep(3)">Change</button></header>
+            <div class="review-thumbs">
+              <figure v-if="verif.previews.selfie">
+                <img :src="verif.previews.selfie" alt="Selfie with your ID" />
+                <figcaption>Selfie with your ID</figcaption>
+              </figure>
+            </div>
+          </section>
+
+          <label class="verif-consent">
+            <input type="checkbox" v-model="verif.form.consent" />
+            <span>I agree that kaBRGY keeps my ID and selfie only to check that I live here. They are private, only barangay staff can see them, and they are deleted 3 days after a decision.</span>
+          </label>
+
+          <div v-if="verif.error" class="auth-error" role="alert">{{ verif.error }}</div>
+          <div class="verif-nav">
+            <button type="button" class="btn btn-ghost" :disabled="verif.busy" @click="prevStep">Back</button>
+            <button class="btn btn-primary verif-submit" type="submit" :disabled="verif.busy || !canSubmitVerif">
+              {{ verif.busy ? (verif.progress || 'Please wait...') : 'Send for review' }}
+            </button>
+          </div>
+        </form>
+
+      </section>
+
     </section>
 
     <section v-else-if="page==='manual'" class="page-container me-page">
@@ -1213,7 +1512,7 @@
           <h3>Create your account</h3>
           <p>
             On the login page, choose Resident account and sign up with your name, email, and a password.
-             Then open My Account to add your address and contact details.
+             Then open My Account to add your details.
           </p>
         
         </article>
@@ -1221,10 +1520,11 @@
         <article class="manual-card">
 
           <span>03</span>
-          <h3>Verify in person</h3>
+          <h3>Verify your account</h3>
           <p>
-            Visit the barangay hall with a valid ID or proof of address.
-             Only verified accounts can request documents.
+            In My Account, fill in your details, then send a photo of a valid ID and a selfie. Barangay staff will check them.
+             You can also visit the barangay hall with a valid ID or proof of address.
+             Only verified accounts can request documents or send reports.
           </p>
         
         </article>
@@ -1272,9 +1572,9 @@
       
       <p v-if="can('residents') || isSuper" class="nav-label">Accounts</p>
 
-      <button v-if="can('residents')" :class="{active:adminPage==='verifications' || (adminPage==='resident' && residentView && residentView.from==='verifications')}" :aria-current="(adminPage==='verifications' || (adminPage==='resident' && residentView && residentView.from==='verifications')) ? 'page' : null" title="Resident Accounts" @click="adminPage='verifications'">✓ 
+      <button v-if="can('residents')" :class="{active:adminPage==='verifications' || (adminPage==='review' && reviewView && reviewView.from==='verifications') || (adminPage==='resident' && residentView && residentView.from==='verifications')}" :aria-current="(adminPage==='verifications' || (adminPage==='resident' && residentView && residentView.from==='verifications')) ? 'page' : null" title="Resident Accounts" @click="adminPage='verifications'">✓ 
         <span>Resident Accounts</span>
-        <i :class="{zero:(pendingResidents.length + pendingAppeals.length)===0}">{{pendingResidents.length + pendingAppeals.length}}</i>
+        <i :class="{zero:(pendingResidents.length + pendingAppeals.length + updRequests.length)===0}">{{pendingResidents.length + pendingAppeals.length + updRequests.length}}</i>
       </button>
       
       <button v-if="isSuper" :class="{active:adminPage==='accounts' || adminPage==='staff' || (adminPage==='resident' && residentView && residentView.from==='accounts')}" :aria-current="(adminPage==='accounts' || adminPage==='staff' || (adminPage==='resident' && residentView && residentView.from==='accounts')) ? 'page' : null" title="Account modification" @click="adminPage='accounts'">✎ 
@@ -1283,12 +1583,12 @@
       
       <p v-if="can('requests') || can('reports') || can('announcements')" class="nav-label">Services</p>
 
-      <button v-if="can('requests')" :class="{active:adminPage==='documents'}" :aria-current="adminPage==='documents' ? 'page' : null" title="Document requests" @click="adminPage='documents'">▤ 
+      <button v-if="can('requests')" :class="{active:adminPage==='documents' || adminPage==='request'}" :aria-current="adminPage==='documents' ? 'page' : null" title="Document requests" @click="adminPage='documents'">▤ 
         <span>Document requests</span>
         <i :class="{zero:pendingRequests.length===0}">{{pendingRequests.length}}</i>
       </button>
       
-      <button v-if="can('reports')" :class="{active:adminPage==='reports'}" :aria-current="adminPage==='reports' ? 'page' : null" title="Concern reports" @click="adminPage='reports'">◎ 
+      <button v-if="can('reports')" :class="{active:adminPage==='reports' || adminPage==='report'}" :aria-current="adminPage==='reports' ? 'page' : null" title="Concern reports" @click="adminPage='reports'">◎ 
         <span>Concern reports</span>
         <i :class="{zero:openReports.length===0}">{{openReports.length}}</i>
       </button>
@@ -1329,7 +1629,7 @@
       
       </div>
 
-      <section v-if="adminPage==='overview'">
+      <section v-if="adminPage==='overview'" class="admin-overview">
         <div v-if="noSections" class="panel empty-state no-access" role="status">
           <b>No sections assigned yet</b>
           <p>Your account doesn't have access to any part of the admin panel. Ask your Super Admin to switch on the sections you handle.</p>
@@ -1340,7 +1640,7 @@
           <div v-if="can('residents')" class="admin-stat">
             <button type="button" class="stat-main" @click="goAdmin('profiles')" title="View all resident profiles">Resident profiles</button>
             <b>{{activeProfiles.length}}</b>
-            <em><strong>{{pendingResidents.length}}</strong> Pending verification ·
+            <em><strong>{{unverifiedResidents.length}}</strong> Unverified · <strong>{{pendingResidents.length}}</strong> Pending ·
               <strong>{{deactivatedProfiles.length}}</strong> deactivated<template v-if="pendingAppeals.length"> ({{pendingAppeals.length}} appeal)</template></em>
           </div>
 
@@ -1365,91 +1665,106 @@
 
         </div>
 
-        <div v-if="!noSections && (can('requests') || can('reports'))" class="admin-columns">
-          <div v-if="can('requests')" class="panel">
+        <!-- Panels. Only the ones the account may use are drawn, and the rest share the space. -->
+        <div v-if="!noSections" class="dash-grid">
 
+          <div v-if="can('requests')" class="panel dash-panel">
             <div class="panel-heading">
               <h3>Recent document requests</h3>
               <button class="text-link" @click="adminPage='documents'">View all →</button>
             </div>
-            
-            <div v-for="r in activeRequests.slice(0,5)" :key="r.id" class="record-row">
 
+            <div class="dash-list">
+            <div v-for="r in activeRequests.slice(0,5)" :key="r.id" class="record-row row-link" tabindex="0" role="link" :aria-label="'Open request '+r.ref" @click="openRequest(r.id,'overview')" @keydown.enter.self="openRequest(r.id,'overview')" :title="[r.barangay, r.municipality, r.province].filter(Boolean).join(', ')">
               <div>
                 <b>{{r.type}}</b>
                 <small>{{r.name}} · {{r.ref}}</small>
-                <small>{{r.barangay || 'Barangay not selected'}}, {{r.municipality || ''}}, {{r.province || ''}}</small>
               </div>
-              
               <span class="status-pill" :class="statusClass(r.status)">{{r.status}}</span>
-            
             </div>
-            
-            <div v-if="!activeRequests.length" class="empty-state">No document requests yet.</div>
-          
+
+            <div v-if="!activeRequests.length" class="empty-state dash-quiet">It's quiet now, check back later...</div>
+            </div>
           </div>
-          
-          <div v-if="can('reports')" class="panel">
+
+          <div v-if="can('reports')" class="panel dash-panel">
             <div class="panel-heading">
               <h3>Recent concern reports</h3>
               <button class="text-link" @click="adminPage='reports'">View all →</button>
             </div>
-            
-            <div v-for="r in activeReports.slice(0,5)" :key="r.id" class="record-row">
+
+            <div class="dash-list">
+            <div v-for="r in activeReports.slice(0,5)" :key="r.id" class="record-row row-link" tabindex="0" role="link" :aria-label="'Open report '+r.ref" @click="openReport(r.id,'overview')" @keydown.enter.self="openReport(r.id,'overview')" :title="[r.barangay, r.municipality, r.province].filter(Boolean).join(', ')">
               <div>
                 <b>{{r.category}}</b>
                 <small>{{r.location}} · {{r.ref}}</small>
-                <small>{{r.barangay || 'Barangay not selected'}}, {{r.municipality || ''}}, {{r.province || ''}}</small>
               </div>
-              
               <span class="status-pill" :class="statusClass(r.status)">{{r.status}}</span>
             </div>
-            
-            <div v-if="!activeReports.length" class="empty-state">No reports yet.</div>
-          
-          </div>
-        
-        </div>
-        
-        <div v-if="!noSections && (can('residents') || can('announcements'))" class="admin-columns">
 
-          <div v-if="can('residents')" class="panel">
+            <div v-if="!activeReports.length" class="empty-state dash-quiet">It's quiet now, check back later...</div>
+            </div>
+          </div>
+
+          <div v-if="can('residents')" class="panel dash-panel">
             <div class="panel-heading">
-              <h3>Recent resident verification requests</h3>
+              <h3>Recently created accounts</h3>
               <button class="text-link" @click="goAdmin('profiles')">View all →</button>
             </div>
 
-            <div v-for="p in recentProfiles" :key="p.id" class="record-row">
+            <div class="dash-list">
+            <div v-for="p in recentProfiles" :key="p.id" class="record-row row-link" tabindex="0" role="link" :aria-label="'Open details of '+(p.name||'this resident')" @click="openResident(p.id,'overview')" @keydown.enter.self="openResident(p.id,'overview')">
               <div>
                 <b>{{p.name||'Unnamed resident'}}</b>
-                <small>{{p.email}}</small>
-                <small>{{p.address||'No address provided'}}</small>
+                <small>{{p.email}} · Joined {{p.created ? formatDate(p.created) : 'recently'}}</small>
               </div>
-
               <div class="row-end">
-                <span class="status-pill" :class="p.verified?'status-done':'status-pending'">{{p.verified?'Verified':'Pending'}}</span>
-                <button v-if="!p.verified" class="small-action" @click="toggleVerified(p)">Mark verified</button>
+                <span class="status-pill" :class="verifTag(p).cls">{{verifTag(p).label}}</span>
+                  </div>
+            </div>
+
+            <div v-if="!recentProfiles.length" class="empty-state dash-quiet">It's quiet now, check back later...</div>
+            </div>
+          </div>
+
+          <div v-if="can('residents')" class="panel dash-panel">
+            <div class="panel-heading">
+              <h3>Resident verification requests <span v-if="verifRequests.length" class="count-badge">{{verifRequests.length}}</span></h3>
+              <button class="text-link" @click="goAdmin('onlineVerif')">View all →</button>
+            </div>
+
+            <div class="dash-list">
+            <div v-for="r in recentVerifRequests" :key="r.id" class="record-row row-link" tabindex="0" role="link" :aria-label="'Review the ID of '+(r.resident.name||'this resident')" @click="openReview(r.id,'overview')" @keydown.enter.self="openReview(r.id,'overview')">
+              <div>
+                <b>{{r.resident.name||'Unnamed resident'}}</b>
+                <small>{{r.id_type}}<template v-if="r.other_id_name"> ({{r.other_id_name}})</template> · Sent {{formatDate(r.submitted)}}</small>
+              </div>
+              <div class="row-end">
+                <button type="button" class="small-action review-btn" @click.stop="openReview(r.id,'overview')">Review</button>
               </div>
             </div>
 
-            <div v-if="!recentProfiles.length" class="empty-state">No resident profiles yet.</div>
+            <div v-if="!recentVerifRequests.length" class="empty-state dash-quiet">It's quiet now, check back later...</div>
+            </div>
           </div>
 
-          <div v-if="can('announcements')" class="panel">
+          <div v-if="can('announcements')" class="panel dash-panel">
             <div class="panel-heading">
               <h3>Recent announcements</h3>
               <button class="text-link" @click="goAdmin('posts')">View all →</button>
             </div>
 
+            <div class="dash-list">
             <div v-for="a in recentAdminAnnouncements" :key="a.kind+a.id" class="record-row">
               <div>
-                <span class="tag" :class="a.type==='Emergency'?'tag-red':'tag-teal'">{{a.type}}</span>
                 <b>{{a.title}}</b>
                 <small>{{day(a.date)}} {{month(a.date)}}</small>
               </div>
+              <span class="tag" :class="a.type==='Emergency'?'tag-red':'tag-teal'">{{a.type}}</span>
             </div>
 
-            <div v-if="!recentAdminAnnouncements.length" class="empty-state">No announcements published.</div>
+            <div v-if="!recentAdminAnnouncements.length" class="empty-state dash-quiet">It's quiet now, check back later...</div>
+            </div>
           </div>
 
         </div>
@@ -1459,14 +1774,40 @@
       <section v-else-if="adminPage==='verifications'" class="panel admin-table-panel">
         <div class="panel-heading">
           <h3>Resident Accounts</h3>
-          <span class="muted">{{verifiedResidents.length}} verified · {{pendingResidents.length}} pending · {{deactivatedProfiles.length}} deactivated</span>
+          <span class="muted">{{unverifiedResidents.length}} unverified · {{pendingResidents.length}} pending · {{verifiedResidents.length}} verified · {{deactivatedProfiles.length}} deactivated</span>
+        </div>
+        <div v-if="updRequests.length" class="upd-staff" aria-label="Account update requests">
+          <h4>Account update requests ({{updRequests.length}})</h4>
+          <div v-for="u in updRequests" :key="u.id" class="upd-staff-item">
+            <div>
+              <b>{{u.resident.name}}</b> <small class="muted">sent {{formatDate(u.submitted)}}</small>
+              <ul class="upd-list">
+                <li v-for="(v,k) in u.new_values" :key="k">{{ updLabel(k) }}: {{ updValue(k, u.old_values[k]) }} → <b>{{ updValue(k, v) }}</b></li>
+              </ul>
+              <p class="muted">Reason: {{u.reason}}</p>
+            </div>
+            <div class="row-end">
+              <button type="button" class="small-action" @click="approveUpdate(u)">✓ Approve</button>
+              <button type="button" class="small-action danger" @click="startRejectUpdate(u)">Reject…</button>
+            </div>
+            <form v-if="updReject && updReject.item.id===u.id" class="review-reject" @submit.prevent="rejectUpdate">
+              <label :for="'updReason'+u.id">Reason for rejecting (the resident will see this)</label>
+              <textarea :id="'updReason'+u.id" v-model="updReject.reason" rows="2" maxlength="300"></textarea>
+              <div v-if="updReject.error" class="auth-error" role="alert">{{updReject.error}}</div>
+              <div class="upd-actions">
+                <button type="submit" class="btn btn-danger-outline" :disabled="updReject.busy">Reject request</button>
+                <button type="button" class="btn btn-ghost" @click="updReject=null">Cancel</button>
+              </div>
+            </form>
+          </div>
         </div>
         <div class="admin-toolbar">
           <div class="view-tabs" role="tablist" aria-label="Filter residents by status">
 
             <button type="button" :class="['filter-chip',{selected:verifFilter==='all'}]" @click="verifFilter='all'">All ({{activeProfiles.length}})</button>
-            <button type="button" :class="['filter-chip',{selected:verifFilter==='verified'}]" @click="verifFilter='verified'">Verified ({{verifiedResidents.length}})</button>
+            <button type="button" :class="['filter-chip',{selected:verifFilter==='unverified'}]" @click="verifFilter='unverified'">Unverified ({{unverifiedResidents.length}})</button>
             <button type="button" :class="['filter-chip',{selected:verifFilter==='pending'}]" @click="verifFilter='pending'">Pending ({{pendingResidents.length}})</button>
+            <button type="button" :class="['filter-chip',{selected:verifFilter==='verified'}]" @click="verifFilter='verified'">Verified ({{verifiedResidents.length}})</button>
             <button type="button" :class="['filter-chip',{selected:verifFilter==='deactivated'}]" @click="verifFilter='deactivated'">Deactivated ({{deactivatedProfiles.length}}<template v-if="pendingAppeals.length"> · {{pendingAppeals.length}} appeal<template v-if="pendingAppeals.length>1">s</template></template>)</button>
           
           </div>
@@ -1485,13 +1826,13 @@
                 <th>Address</th>
                 <th>Status</th>
                 <th>Warnings</th>
-                <th class="arrow-col"><span class="sr-only">Quick action and details</span></th>
+                <th class="arrow-col"><span class="sr-only">Quick action</span></th>
 
               </tr>
             </thead>
 
             <tbody>
-              <tr v-for="p in filteredProfiles" :key="p.id">
+              <tr v-for="p in filteredProfiles" :key="p.id" class="row-link" tabindex="0" role="link" :aria-label="'Open details of '+(p.name||'this resident')" @click="openResident(p.id,'verifications')" @keydown.enter.self="openResident(p.id,'verifications')">
 
                 <td>
                   <b>{{p.name||'Unnamed resident'}}</b>
@@ -1501,29 +1842,30 @@
                 <td>{{p.address||'—'}}</td>
 
                 <td>
-                  <span class="status-pill" :class="p.verified?'status-done':'status-pending'">{{p.verified?'Verified':'Pending'}}</span>
+                  <span class="status-pill" :class="verifTag(p).cls">{{verifTag(p).label}}</span>
                 </td>
 
                 <td>
-                  <button type="button" class="status-pill warn-pill" :class="p.warnings.length ? 'status-rejected' : 'status-done'" title="View current warnings" @click="openWarnDialog(p,'current')">{{p.warnings.length}}/{{maxWarnings}}</button>
-                  <button type="button" class="text-link warn-link" @click="openWarnDialog(p,'history')">History</button>
+                  <button type="button" class="status-pill warn-pill" :class="p.warnings.length ? 'status-rejected' : 'status-done'" title="View current warnings" @click.stop="openWarnDialog(p,'current')">{{p.warnings.length}}/{{maxWarnings}}</button>
+                  <button type="button" class="text-link warn-link" @click.stop="openWarnDialog(p,'history')">History</button>
                 </td>
 
                 <td class="arrow-col">
                   <div class="row-end">
-                    <button v-if="!p.verified" type="button" class="small-action" @click="toggleVerified(p)" :aria-label="'Mark '+(p.name||'this resident')+' as verified'">✓ Mark verified</button>
-                    <button type="button" class="row-arrow" :aria-label="'View full details of '+(p.name||'this resident')" title="View full details" @click="openResident(p.id,'verifications')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+                    <button v-if="!p.verified && requestByResident[p.id]" type="button" class="small-action review-btn" @click.stop="openReview(requestByResident[p.id].id,'verifications')" :aria-label="'Review the ID of '+(p.name||'this resident')">Review</button>
+                    <span class="row-chevron" aria-hidden="true">›</span>
                   </div>
                 </td>
 
               </tr>
 
               <tr v-if="!filteredProfiles.length">
-                <td colspan="6" class="empty-cell">
+                <td colspan="7" class="empty-cell">
                   {{verifSearch.trim()
                     ? 'No resident matches that search.' : (verifFilter==='verified'
                     ? 'No verified residents yet.' : verifFilter==='pending'
-                    ? 'No residents are pending verification.' : 'No resident accounts yet.')}}
+                    ? 'No residents are pending verification.' : verifFilter==='online'
+                    ? 'No ID requests are waiting for review.' : 'No resident accounts yet.')}}
                 </td>
               </tr>
 
@@ -1540,13 +1882,13 @@
                 <th>Reason</th>
                 <th>Deactivated</th>
                 <th>Appeal</th>
-                <th class="arrow-col"><span class="sr-only">Details</span></th>
 
+                <th class="arrow-col"><span class="sr-only">Details</span></th>
               </tr>
             </thead>
 
             <tbody>
-              <tr v-for="p in filteredProfiles" :key="p.id">
+              <tr v-for="p in filteredProfiles" :key="p.id" class="row-link" tabindex="0" role="link" :aria-label="'Open details of '+(p.name||'this resident')" @click="openResident(p.id,'verifications')" @keydown.enter.self="openResident(p.id,'verifications')">
 
                 <td>
                   <b>{{p.name||'Unnamed resident'}}</b>
@@ -1564,10 +1906,7 @@
                   <span v-else class="muted">No appeal</span>
                 </td>
 
-                <td class="arrow-col">
-                  <button type="button" class="row-arrow" :aria-label="'View full details of '+(p.name||'this resident')" title="View full details" @click="openResident(p.id,'verifications')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-                </td>
-
+                <td class="arrow-col"><div class="row-end"><span class="row-chevron" aria-hidden="true">›</span></div></td>
               </tr>
 
               <tr v-if="!filteredProfiles.length">
@@ -1584,6 +1923,80 @@
 
         <p class="table-note">Note: real on-site ID checking must be performed by authorized barangay staff before marking a resident verified.</p>
       
+      </section>
+
+      <!-- Review of an online verification request: the details sent, beside the ID and selfie photos -->
+      <section v-else-if="adminPage==='review' && reviewView" class="panel review-page">
+        <div class="obj-top">
+          <button type="button" class="back-link" @click="closeReview()">← Back</button>
+        </div>
+        <p v-if="reviewView.loading" class="muted obj-pad">Loading the request…</p>
+        <div v-else-if="reviewView.error" class="auth-error obj-pad" role="alert">
+          {{reviewView.error}}
+          <button type="button" class="small-action" @click="openReview(reviewView.id, reviewView.from)">Try again</button>
+        </div>
+        <template v-else-if="reviewView.data">
+          <header class="review-head">
+            <h2>{{reviewView.data.resident.name||'Unnamed resident'}}</h2>
+            <p class="muted">Sent {{formatDate(reviewView.data.submitted)}} · {{reviewView.data.id_type}}<template v-if="reviewView.data.other_id_name"> ({{reviewView.data.other_id_name}})</template></p>
+            <span class="status-pill" :class="reviewView.data.status==='Pending Review' ? 'status-pending' : (reviewView.data.status==='Approved' ? 'status-done' : 'status-rejected')">{{reviewView.data.status}}</span>
+          </header>
+
+          <div class="review-grid">
+            <div class="review-details">
+              <h3>Details sent</h3>
+              <dl class="review-dl">
+                <div><dt>First name</dt><dd>{{reviewView.data.details_sent.first_name}}</dd></div>
+                <div><dt>Middle name</dt><dd>{{reviewView.data.details_sent.middle_name||'—'}}</dd></div>
+                <div><dt>Last name</dt><dd>{{reviewView.data.details_sent.last_name}}</dd></div>
+                <div><dt>Birthdate</dt><dd>{{reviewView.data.details_sent.birthdate ? formatDate(reviewView.data.details_sent.birthdate) : '—'}}</dd></div>
+                <div><dt>Sex</dt><dd>{{reviewView.data.details_sent.sex||'—'}}</dd></div>
+                <div><dt>Civil status</dt><dd>{{reviewView.data.details_sent.civil_status||'—'}}</dd></div>
+                <div><dt>Address</dt><dd>{{reviewView.data.details_sent.address||'—'}}</dd></div>
+                <div><dt>Contact number</dt><dd>{{reviewView.data.details_sent.contact_number||'—'}}</dd></div>
+                <div><dt>Email</dt><dd>{{reviewView.data.details_sent.email}}</dd></div>
+                <div v-if="reviewView.data.proof_name"><dt>Proof of residency</dt><dd>{{reviewView.data.proof_name}}</dd></div>
+              </dl>
+              <p class="muted review-hint">Check that the name, birthdate and address match the ID, and that the selfie shows the same person holding the ID.</p>
+            </div>
+
+            <div class="review-photos">
+              <h3>Photos</h3>
+              <p v-if="reviewView.data.photos_deleted" class="muted">The photos were already deleted.</p>
+              <div v-else class="review-photo-list">
+                <template v-for="slot in ['front','back','selfie','proof']" :key="slot">
+                  <figure v-if="reviewView.data.photos[slot]" class="review-photo">
+                    <button v-if="reviewView.photos[slot]" type="button" class="review-photo-btn" @click="zoomPhoto=reviewView.photos[slot]" :aria-label="'Enlarge the '+slot+' photo'">
+                      <img :src="reviewView.photos[slot]" :alt="slot+' photo'" />
+                    </button>
+                    <div v-else class="review-photo-wait muted">{{reviewView.photoErrors[slot] || 'Loading photo…'}}</div>
+                    <figcaption>{{ {front:'ID front', back:'ID back', selfie:'Selfie holding the ID', proof:'Proof of residency'}[slot] }}</figcaption>
+                  </figure>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="reviewView.data.status==='Pending Review'" class="review-actions">
+            <div v-if="reviewView.actionError" class="auth-error" role="alert">{{reviewView.actionError}}</div>
+            <template v-if="!reviewView.rejecting">
+              <button type="button" class="btn btn-primary" :disabled="reviewView.busy" @click="approveReview">✓ Approve</button>
+              <button type="button" class="btn btn-danger-outline" :disabled="reviewView.busy" @click="reviewView.rejecting=true">Reject…</button>
+            </template>
+            <form v-else class="review-reject" @submit.prevent="rejectReview">
+              <label for="reviewReason">Reason for rejecting (the resident will see this)</label>
+              <textarea id="reviewReason" v-model="reviewView.reason" rows="3" maxlength="300" placeholder="Example: The ID photo is blurry. Please send a clearer one."></textarea>
+              <p class="muted">After 3 rejections in a row, the resident must wait 3 days before sending again.</p>
+              <button type="submit" class="btn btn-danger-outline" :disabled="reviewView.busy">Reject request</button>
+              <button type="button" class="btn btn-ghost" :disabled="reviewView.busy" @click="reviewView.rejecting=false; reviewView.actionError=''">Cancel</button>
+            </form>
+          </div>
+          <p v-else class="muted obj-pad">This request was already reviewed<template v-if="reviewView.data.rejection_reason">. Reason: {{reviewView.data.rejection_reason}}</template>.</p>
+        </template>
+        <div v-if="zoomPhoto" class="photo-zoom" role="dialog" aria-label="Photo" @click="zoomPhoto=null">
+          <img :src="zoomPhoto" alt="Enlarged photo" />
+          <button type="button" class="btn btn-ghost" @click="zoomPhoto=null">Close</button>
+        </div>
       </section>
 
       <section v-else-if="adminPage==='resident' && residentView" class="panel resident-page">
@@ -1606,7 +2019,7 @@
                 <h2>{{residentView.data.name||'Unnamed resident'}}</h2>
                 <p class="obj-sub"><a :href="'mailto:'+residentView.data.email">{{residentView.data.email}}</a></p>
                 <p class="obj-pills">
-                  <span class="status-pill" :class="residentView.data.verified ? 'status-done' : 'status-pending'">{{residentView.data.verified ? 'Verified' : 'Pending verification'}}</span>
+                  <span class="status-pill" :class="verifTag(residentView.data).cls">{{verifTag(residentView.data).label}}</span>
                   <span v-if="residentView.data.deactivated" class="status-pill status-rejected">Deactivated</span>
                 </p>
               </div>
@@ -1635,7 +2048,8 @@
             <div class="obj-quick" role="group" aria-label="Quick actions">
               <span class="obj-quick-label">Quick actions</span>
               <template v-if="!residentView.data.deactivated">
-                <button v-if="!residentView.data.verified" type="button" class="btn btn-primary" @click="toggleVerified(residentView.data)">✓ Mark verified</button>
+                <button v-if="!residentView.data.verified && requestByResident[residentView.data.id]" type="button" class="btn btn-primary" @click="openReview(requestByResident[residentView.data.id].id,'verifications')">Review ID request</button>
+                <button v-else-if="!residentView.data.verified" type="button" class="btn btn-primary" @click="openMarkDialog(residentView.data)">✓ Mark verified</button>
                 <button type="button" class="small-action" @click="openAccountDialog('warn', residentView.data)">⚠ Send warning</button>
               </template>
               <button v-else type="button" class="btn btn-primary" @click="reactivateAccount(residentView.data)">Reactivate account</button>
@@ -1669,7 +2083,7 @@
                 <h3>Account information</h3>
                 <dl class="field-grid">
                   <div class="field field-wide"><dt>Barangay</dt><dd :class="{'is-empty': !residentView.data.barangay}">{{residentView.data.barangay||'Not provided'}}<template v-if="residentView.data.municipality"> · {{residentView.data.municipality}}<template v-if="residentView.data.province">, {{residentView.data.province}}</template></template></dd></div>
-                  <div class="field"><dt>Verification</dt><dd>{{residentView.data.verified ? 'Verified' : 'Not verified yet'}}<small v-if="residentView.data.verified && residentView.data.verified_at">on {{formatDate(residentView.data.verified_at)}}</small></dd></div>
+                  <div class="field"><dt>Verification</dt><dd>{{verifTag(residentView.data).label}}<small v-if="residentView.data.verified && residentView.data.verified_at">on {{formatDate(residentView.data.verified_at)}}</small></dd></div>
                   <div class="field"><dt>Account created</dt><dd :class="{'is-empty': !residentView.data.created}">{{residentView.data.created ? formatDate(residentView.data.created) : 'Not available'}}</dd></div>
                   <div class="field field-wide"><dt>Account ID</dt><dd><code>{{residentView.data.id}}</code></dd></div>
                 </dl>
@@ -1762,6 +2176,153 @@
 
               <p v-if="!(residentView.data.verified || isSuper || !residentView.data.deactivated || (residentView.data.appeal && residentView.data.appeal.status==='Pending'))" class="muted">There are no other actions available for this account.</p>
             </div>
+          </div>
+        </template>
+      </section>
+
+      <section v-else-if="(adminPage==='request' || adminPage==='report') && detailView" class="panel resident-page">
+        <div class="obj-crumb">
+          <button type="button" class="back-link" @click="closeDetail">← Back to {{detailView.from==='overview' ? 'Dashboard' : (detailView.kind==='doc' ? 'Document requests' : 'Concern reports')}}</button>
+        </div>
+
+        <div v-if="!detailItem" class="auth-error obj-pad" role="alert">This {{detailView.kind==='doc' ? 'request' : 'report'}} could not be found. It may have been removed.</div>
+
+        <template v-else>
+          <header class="obj-head">
+            <div class="obj-id">
+              <div class="resident-avatar" aria-hidden="true">{{((detailView.kind==='doc' ? detailItem.type : detailItem.category)||'?').trim().charAt(0).toUpperCase()}}</div>
+              <div class="obj-id-text">
+                <h2>{{detailView.kind==='doc' ? detailItem.type : detailItem.category}}</h2>
+                <p class="obj-sub"><b class="ref-no">{{detailItem.ref}}</b></p>
+                <p class="obj-pills">
+                  <span class="status-pill" :class="statusClass(detailItem.status)">{{detailItem.status}}</span>
+                  <span v-if="detailItem.archived" class="status-pill status-received">Archived</span>
+                </p>
+              </div>
+            </div>
+
+            <dl class="obj-facts">
+              <div class="fact">
+                <dt>Resident</dt>
+                <dd :class="{'is-empty': !detailItem.name}">{{detailItem.name||'Unnamed resident'}}<small v-if="detailItem.email">{{detailItem.email}}</small></dd>
+              </div>
+              <div class="fact">
+                <dt>{{detailView.kind==='doc' ? 'Service location' : 'Reported location'}}</dt>
+                <dd :class="{'is-empty': !detailItem.barangay}">{{detailItem.barangay||'Not specified'}}<small v-if="detailItem.municipality">{{detailItem.municipality}}<template v-if="detailItem.province">, {{detailItem.province}}</template></small></dd>
+              </div>
+              <div v-if="detailView.kind==='doc'" class="fact">
+                <dt>Appointment</dt>
+                <dd :class="{'is-empty': !detailItem.date}">{{detailItem.date||'Not set'}}<small v-if="detailItem.time">{{detailItem.time}}</small></dd>
+              </div>
+              <div v-if="detailItem.created" class="fact">
+                <dt>Submitted</dt>
+                <dd>{{formatDate(detailItem.created)}}</dd>
+              </div>
+            </dl>
+
+            <div class="obj-quick" role="group" aria-label="Quick actions">
+              <span class="obj-quick-label">Quick actions</span>
+              <template v-if="!detailItem.archived && detailNext">
+                <button type="button" class="btn btn-primary" @click="applyStatus(detailView.kind, detailItem, detailNext.status)">✓ {{detailNext.label}}</button>
+                <button type="button" class="small-action" @click="openReject(detailView.kind, detailItem)">Reject</button>
+              </template>
+              <button v-else-if="detailItem.archived" type="button" class="btn btn-primary" @click="toggleArchive(detailItem, detailView.kind==='doc' ? 'document' : 'report')">Restore from archive</button>
+              <span v-else class="muted">Nothing more to do. This one is finished.</span>
+            </div>
+          </header>
+
+          <div class="obj-tabs" role="tablist" aria-label="Details">
+            <button type="button" role="tab" :aria-selected="detailTab==='details'" :class="{active:detailTab==='details'}" @click="detailTab='details'">Details</button>
+            <button type="button" role="tab" :aria-selected="detailTab==='actions'" :class="{active:detailTab==='actions'}" @click="detailTab='actions'">Actions</button>
+          </div>
+
+          <div class="obj-body">
+            <div v-show="detailTab==='details'" role="tabpanel">
+              <section class="obj-section">
+                <h3>{{detailView.kind==='doc' ? 'Request information' : 'Report information'}}</h3>
+                <dl class="field-grid" v-if="detailView.kind==='doc'">
+                  <div class="field"><dt>Document</dt><dd>{{detailItem.type}}</dd></div>
+                  <div class="field"><dt>Reference</dt><dd><code>{{detailItem.ref}}</code></dd></div>
+                  <div class="field"><dt>Status</dt><dd><span class="status-pill" :class="statusClass(detailItem.status)">{{detailItem.status}}</span></dd></div>
+                  <div class="field"><dt>Appointment date</dt><dd :class="{'is-empty': !detailItem.date}">{{detailItem.date||'Not set'}}</dd></div>
+                  <div class="field"><dt>Appointment time</dt><dd :class="{'is-empty': !detailItem.time}">{{detailItem.time||'Not set'}}</dd></div>
+                  <div class="field field-wide"><dt>Purpose</dt><dd :class="{'is-empty': !detailItem.purpose}">{{detailItem.purpose||'Not provided'}}</dd></div>
+                </dl>
+                <dl class="field-grid" v-else>
+                  <div class="field"><dt>Category</dt><dd>{{detailItem.category}}</dd></div>
+                  <div class="field"><dt>Reference</dt><dd><code>{{detailItem.ref}}</code></dd></div>
+                  <div class="field"><dt>Status</dt><dd><span class="status-pill" :class="statusClass(detailItem.status)">{{detailItem.status}}</span></dd></div>
+                  <div class="field"><dt>Submitted</dt><dd :class="{'is-empty': !detailItem.created}">{{detailItem.created ? formatDate(detailItem.created) : 'Not available'}}</dd></div>
+                  <div class="field field-wide"><dt>Description</dt><dd :class="{'is-empty': !detailItem.description}">{{detailItem.description||'Not provided'}}</dd></div>
+                </dl>
+              </section>
+
+              <section v-if="detailItem.status==='Rejected'" class="obj-section">
+                <h3>Reason for rejection</h3>
+                <p>{{reasonOf(detailItem) || 'No reason recorded'}}</p>
+              </section>
+
+              <!-- photos of the concern (ready for up to 3 pictures) -->
+              <section v-if="detailView.kind==='report'" class="obj-section">
+                <div class="obj-section-head">
+                  <h3>Photos</h3>
+                  <span class="muted">{{detailItem.photo_count||0}} of {{maxReportPhotos}}</span>
+                </div>
+                <ul class="photo-slots">
+                  <li v-for="n in maxReportPhotos" :key="n">
+                    <button v-if="detailPhotos[n-1]" type="button" class="photo-slot has-photo" @click="zoomPhoto=detailPhotos[n-1]" :aria-label="'Enlarge photo '+n"><img :src="detailPhotos[n-1]" :alt="'Photo '+n+' of the concern'" loading="lazy" /></button>
+                    <div v-else class="photo-slot is-empty"><span>{{ n <= (detailItem.photo_count||0) ? (detailPhotoError ? 'Not available' : 'Loading…') : 'Photo '+n }}</span></div>
+                  </li>
+                </ul>
+                <p v-if="!(detailItem.photo_count||0)" class="muted photo-note">No photos attached to this report.</p>
+              </section>
+
+              <section class="obj-section">
+                <h3>Resident</h3>
+                <dl class="field-grid">
+                  <div class="field"><dt>Name</dt><dd :class="{'is-empty': !detailItem.name}">{{detailItem.name||'Not provided'}}</dd></div>
+                  <div class="field"><dt>Email</dt><dd :class="{'is-empty': !detailItem.email}"><a v-if="detailItem.email" :href="'mailto:'+detailItem.email">{{detailItem.email}}</a><template v-else>Not provided</template></dd></div>
+                </dl>
+              </section>
+
+              <section class="obj-section">
+                <h3>{{detailView.kind==='doc' ? 'Service location' : 'Reported location'}}</h3>
+                <dl class="field-grid">
+                  <div v-if="detailView.kind==='report'" class="field field-wide"><dt>Street or landmark</dt><dd :class="{'is-empty': !detailItem.location}">{{detailItem.location||'Not provided'}}</dd></div>
+                  <div class="field"><dt>Barangay</dt><dd :class="{'is-empty': !detailItem.barangay}">{{detailItem.barangay||'Not specified'}}</dd></div>
+                  <div class="field"><dt>Municipality</dt><dd :class="{'is-empty': !detailItem.municipality}">{{detailItem.municipality||'Not specified'}}</dd></div>
+                  <div class="field"><dt>Province</dt><dd :class="{'is-empty': !detailItem.province}">{{detailItem.province||'Not specified'}}</dd></div>
+                </dl>
+              </section>
+            </div>
+
+            <div v-show="detailTab==='actions'" role="tabpanel">
+              <section class="obj-section">
+                <h3>Manage this {{detailView.kind==='doc' ? 'request' : 'report'}}</h3>
+                <ul class="action-list">
+                  <li>
+                    <div><b>Update status</b><p>Every status change adds an in-app notification for the resident. Completed, Resolved and Rejected move to the archive automatically.</p></div>
+                    <select class="compact-select" :value="detailItem.status" :disabled="detailItem.archived" :title="detailItem.archived ? 'Restore this to change its status' : ''" :aria-label="'Status of '+detailItem.ref" @change="onStatusChange(detailView.kind, detailItem, $event)">
+                      <template v-if="detailView.kind==='doc'">
+                        <option>Pending</option><option>Approved</option><option>Ready for Pickup</option><option>Completed</option><option>Rejected</option>
+                      </template>
+                      <template v-else>
+                        <option>Submitted</option><option>Received</option><option>In Progress</option><option>Resolved</option><option>Rejected</option>
+                      </template>
+                    </select>
+                  </li>
+                  <li>
+                    <div><b>{{detailItem.archived ? 'Restore from archive' : 'Archive'}}</b><p>{{detailItem.archived ? 'Puts it back in the active list so its status can change again.' : 'Hides it from the active list. The resident can still track it.'}}</p></div>
+                    <button type="button" class="small-action" @click="toggleArchive(detailItem, detailView.kind==='doc' ? 'document' : 'report')">{{detailItem.archived ? 'Restore' : 'Archive'}}</button>
+                  </li>
+                </ul>
+              </section>
+            </div>
+          </div>
+
+          <div v-if="zoomPhoto" class="photo-zoom" role="dialog" aria-label="Photo" @click="zoomPhoto=null">
+            <img :src="zoomPhoto" alt="Enlarged photo" />
+            <button type="button" class="btn btn-ghost" @click="zoomPhoto=null">Close</button>
           </div>
         </template>
       </section>
@@ -2000,17 +2561,14 @@
                 
                 <th>Reference / Resident</th>
                 <th>Document</th>
-                <th>Service location</th>
                 <th>Appointment</th>
-                <th>Purpose</th>
                 <th>Status</th>
-                <th>Update status</th>
-                <th>Archive</th>
+                <th class="arrow-col"><span class="sr-only">Quick action</span></th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="r in filteredRequests" :key="r.id" :class="{'row-selected':docSelected.includes(r.id)}">
-                <td class="check-cell">
+              <tr v-for="r in filteredRequests" :key="r.id" class="row-link" tabindex="0" role="link" :aria-label="'Open request '+r.ref" :class="{'row-selected':docSelected.includes(r.id)}" @click="openRequest(r.id,'documents')" @keydown.enter.self="openRequest(r.id,'documents')">
+                <td class="check-cell" @click.stop>
                   <input type="checkbox" v-model="docSelected" :value="r.id" :aria-label="'Select '+r.ref" />
                 </td>
 
@@ -2021,43 +2579,29 @@
                 </td>
                 
                 <td>{{r.type}}</td>
-                
-                <td>
-                  <b>{{r.barangay || 'Not specified'}}</b>
-                  <small>{{r.municipality || ''}}, {{r.province || ''}}</small>
-                </td>
-                
+
                 <td>{{r.date}}
                   <small>{{r.time}}</small>
                 </td>
-                
-                <td>{{r.purpose}}</td>
-                
+
                 <td>
                   <span class="status-pill" :class="statusClass(r.status)">{{r.status}}</span>
                   <small v-if="r.status==='Rejected'" class="reject-reason">
                     <b>Reason:</b> {{reasonOf(r) || 'No reason recorded'}}
                   </small>
                 </td>
-                
-                <td>
-                  <select class="compact-select" :value="r.status" :disabled="r.archived" :title="r.archived ? 'Restore this request to change its status' : ''" @change="onStatusChange('doc',r,$event)">
-                    <option>Pending</option>
-                    <option>Approved</option>
-                    <option>Ready for Pickup</option>
-                    <option>Completed</option>
-                    <option>Rejected</option>
-                  </select>
+
+                <td class="arrow-col">
+                  <div class="row-end">
+                    <button v-if="!r.archived && nextStepOf('doc', r)" type="button" class="small-action review-btn" @click.stop="applyStatus('doc', r, nextStepOf('doc', r).status)" :aria-label="nextStepOf('doc', r).label+' '+r.ref">{{nextStepOf('doc', r).label}}</button>
+                    <span class="row-chevron" aria-hidden="true">›</span>
+                  </div>
                 </td>
-                
-                <td>
-                  <button class="small-action" @click="toggleArchive(r,'document')">{{r.archived?'Restore':'Archive'}}</button>
-                </td>
-              
+
               </tr>
               
               <tr v-if="!filteredRequests.length">
-                <td colspan="9" class="empty-cell">{{docView==='archived' ? 'No archived document requests match.' : 'No requests match this filter or search.'}}</td>
+                <td colspan="6" class="empty-cell">{{docView==='archived' ? 'No archived document requests match.' : 'No requests match this filter or search.'}}</td>
               </tr>
             
             </tbody>
@@ -2067,7 +2611,7 @@
         </div>
         
         <p class="table-note">
-          The service location shows the province, municipality, and barangay selected by the resident. 
+          Click a row to see the full request and manage it. 
           Every status change adds an in-app notification for that resident. 
           Archived requests are hidden from the active list but residents can still track them. 
           Requests and reports set to Completed/Resolved or Rejected are moved to the archive automatically. 
@@ -2116,18 +2660,16 @@
                 </th>
                 
                 <th>Reference / Resident</th>
-                <th>Category & reported location</th>
-                <th>Description</th>
+                <th>Category</th>
                 <th>Submitted</th>
                 <th>Status</th>
-                <th>Update</th>
-                <th>Archive</th>
+                <th class="arrow-col"><span class="sr-only">Quick action</span></th>
               </tr>
             </thead>
             
             <tbody>
-              <tr v-for="r in filteredReports" :key="r.id" :class="{'row-selected':reportSelected.includes(r.id)}">
-                <td class="check-cell">
+              <tr v-for="r in filteredReports" :key="r.id" class="row-link" tabindex="0" role="link" :aria-label="'Open report '+r.ref" :class="{'row-selected':reportSelected.includes(r.id)}" @click="openReport(r.id,'reports')" @keydown.enter.self="openReport(r.id,'reports')">
+                <td class="check-cell" @click.stop>
                   <input type="checkbox" v-model="reportSelected" :value="r.id" :aria-label="'Select '+r.ref" />
                 </td>
                 
@@ -2140,14 +2682,9 @@
                 
                 <td>
                   <b>{{r.category}}</b>
-                  <small>{{r.location}}</small>
-                  <small>
-                    <b>{{r.barangay || 'Barangay not selected'}}</b>, 
-                    {{r.municipality || ''}}, {{r.province || ''}}
-                  </small>
+                  <small v-if="r.photo_count">{{r.photo_count}} {{r.photo_count===1 ? 'photo' : 'photos'}} attached</small>
                 </td>
-                
-                <td>{{r.description}}</td>
+
                 <td>{{formatDate(r.created)}}</td>
 
                 <td>
@@ -2155,27 +2692,17 @@
                   <small v-if="r.status==='Rejected'" class="reject-reason"><b>Reason:</b> {{reasonOf(r) || 'No reason recorded'}}</small>
                 </td>
 
-                <td>
-                  <select class="compact-select" :value="r.status" :disabled="r.archived" :title="r.archived 
-                  ? 'Restore this report to change its status' : ''" @change="onStatusChange('report',r,$event)">
-                  
-                  <option>Submitted</option>
-                  <option>Received</option>
-                  <option>In Progress</option>
-                  <option>Resolved</option>
-                  <option>Rejected</option>
-                
-                  </select>
+                <td class="arrow-col">
+                  <div class="row-end">
+                    <button v-if="!r.archived && nextStepOf('report', r)" type="button" class="small-action review-btn" @click.stop="applyStatus('report', r, nextStepOf('report', r).status)" :aria-label="nextStepOf('report', r).label+' '+r.ref">{{nextStepOf('report', r).label}}</button>
+                    <span class="row-chevron" aria-hidden="true">›</span>
+                  </div>
                 </td>
-                
-                <td>
-                  <button class="small-action" @click="toggleArchive(r,'report')">{{r.archived?'Restore':'Archive'}}</button>
-                </td>
-              
+
               </tr>
               
               <tr v-if="!filteredReports.length">
-                <td colspan="8" class="empty-cell">
+                <td colspan="6" class="empty-cell">
                   {{reportView==='archived' 
                   ? 'No archived concern reports match.' : (reportSearch.trim() || reportFilter!=='All' 
                   ? 'No reports match this filter or search.' : 'No concern reports submitted yet.')}}
@@ -2189,7 +2716,7 @@
         </div>
         
         <p class="table-note">
-          Each report includes the resident-selected province, municipality, and barangay, along with the street or landmark entered for the concern. 
+          Click a row to see the full report, its photos and its location. 
           Archived reports are hidden from the active list but residents can still track them. 
           Requests and reports set to Completed/Resolved or Rejected are moved to the archive automatically. 
           The status of an archived report cannot be changed unless it is restored first.
@@ -2284,24 +2811,40 @@
           <h3>Barangay settings</h3>
         </div>
         
-        <p>Update the barangay name, office address, and office hours shown to residents.</p>
+        <p>Update the office address and office hours shown to residents.<template v-if="!me.is_owner"> The barangay name can only be changed by the Owner.</template></p>
+        <p v-if="!isSuper" class="form-note" role="note">Only a Super Admin can save these settings.</p>
         <form class="form-card settings-form" @submit.prevent="saveSettings">
 
           <label>Barangay / community name
-            <input v-model="settings.name" required placeholder="e.g. Barangay San Isidro" />
+            <input v-model="settings.name" required placeholder="e.g. Barangay San Isidro" :readonly="!me.is_owner" />
           </label>
           
           <label>Office address
-            <input v-model="settings.address" placeholder="Barangay hall address" />
+            <input v-model="settings.address" placeholder="Barangay hall address" :readonly="!isSuper" />
           </label>
           
           <label>Office hours
-            <input v-model="settings.hours" placeholder="Monday–Friday, 8:00 AM–5:00 PM" />
+            <input v-model="settings.hours" placeholder="Monday–Friday, 8:00 AM–5:00 PM" :readonly="!isSuper" />
           </label>
           
-          <button class="btn btn-primary" type="submit">Save settings</button>
+          <button v-if="isSuper" class="btn btn-primary" type="submit">Save settings</button>
         
         </form>
+
+        <div v-if="isSuper" class="cache-card">
+          <h4>Clear Cache <small class="muted">(for testing only)</small></h4>
+          <p>Deletes every verification photo of this barangay from the image storage. Requests still waiting for review must be sent again by the residents. This does not count as a rejection. Other photos (announcements, reports) are not touched.</p>
+          <button v-if="!cacheBox.open" type="button" class="btn btn-danger-outline" @click="cacheBox.open=true">Clear verification photos…</button>
+          <form v-else class="cache-form" @submit.prevent="clearCache">
+            <label for="cacheConfirm">Type the barangay name to confirm: <b>{{ settings.name }}</b></label>
+            <input id="cacheConfirm" v-model="cacheBox.confirm" autocomplete="off" />
+            <div v-if="cacheBox.error" class="auth-error" role="alert">{{ cacheBox.error }}</div>
+            <div class="upd-actions">
+              <button type="submit" class="btn btn-danger-outline" :disabled="cacheBox.busy || !cacheBox.confirm.trim()">Delete the photos</button>
+              <button type="button" class="btn btn-ghost" :disabled="cacheBox.busy" @click="cacheBox={open:false,confirm:'',busy:false,error:''}">Cancel</button>
+            </div>
+          </form>
+        </div>
 
       </section>
 
@@ -2327,11 +2870,32 @@
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
       <span>Track</span>
     </button>
-    <button type="button" :class="{active:page==='account' || page==='manual'}" :aria-current="(page==='account' || page==='manual') ? 'page' : null" @click="notifOpen=false; menuGo('account')">
+    <button type="button" :class="{active:page==='account' || page==='manual' || page==='verify'}" :aria-current="(page==='account' || page==='manual' || page==='verify') ? 'page' : null" @click="notifOpen=false; menuGo('account')">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
       <span>Profile</span>
     </button>
   </nav>
+
+  <div v-if="markDialog" class="modal-backdrop" @click.self="markDialog=null" role="presentation">
+    <form class="success-modal reject-modal" @submit.prevent="confirmMark" role="dialog" aria-modal="true" aria-labelledby="mark-dialog-title">
+      <button type="button" class="modal-close" @click="markDialog=null" aria-label="Cancel">×</button>
+      <h2 id="mark-dialog-title">Mark as verified</h2>
+      <p>{{markDialog.profile.name||'Unnamed resident'}} · {{markDialog.profile.email}}</p>
+      <div class="verify-banner" role="note">
+        <b>This skips the Online Verification</b>
+        <span>Clicking this button assumes this resident already did an on-site verification and you checked their ID in person. Only do this if that really happened.</span>
+      </div>
+      <p class="muted">Marked them by mistake or found out the verification was false? Open the resident's Actions tab in Resident Details and use Revoke verification to take the Verified tag back.</p>
+      <label class="verif-consent">
+        <input type="checkbox" v-model="markDialog.checked" />
+        <span>I confirm this resident was verified on-site and I want to skip the Online Verification.</span>
+      </label>
+      <div class="reject-actions">
+        <button type="button" class="btn btn-ghost" @click="markDialog=null">Cancel</button>
+        <button type="submit" class="btn btn-primary" :disabled="!markDialog.checked">Mark verified</button>
+      </div>
+    </form>
+  </div>
 
   <div v-if="accountDialog" class="modal-backdrop" @click.self="closeAccountDialog" role="presentation">
     <form class="success-modal reject-modal" @submit.prevent="confirmAccountDialog" role="dialog" aria-modal="true" aria-labelledby="account-dialog-title">
@@ -2580,8 +3144,8 @@
 
 </div>
 
-<script src="api.js?v=3.1.0-f"></script>
-<script src="app.js?v=3.1.0-f"></script>
+<script src="api.js?v=3.2.1-m"></script>
+<script src="app.js?v=3.2.1-m"></script>
 
 </body>
 </html>

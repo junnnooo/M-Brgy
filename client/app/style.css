@@ -1088,8 +1088,8 @@ small {
 .admin-sidebar {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 24px 14px;
+  gap: 2px;
+  padding: 16px 14px;
   background: var(--hall-deep);
   color: var(--white);
 }
@@ -1097,7 +1097,7 @@ small {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 11px 12px;
+  padding: 8px 12px;
   background: none;
   border: 0;
   border-left: 4px solid transparent;
@@ -1124,7 +1124,7 @@ small {
   background: var(--sign);
   color: var(--ink);
   border-radius: 10px;
-  font: 700 0.8rem/1.5 var(--body);
+  font: 700 0.75rem/1.5 var(--body);
   font-style: normal;
   text-align: center;
 }
@@ -1143,8 +1143,8 @@ small {
 .official-avatar {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   background: var(--sign);
   color: var(--ink);
   font: 800 0.9rem var(--display);
@@ -2941,7 +2941,7 @@ tr.row-selected {
 
 /* ---- admin sidebar: grouped sections (plain labels, no collapsing, so every badge stays visible) ---- */
 .nav-label {
-  margin: 16px 12px 4px;
+  margin: 12px 12px 3px;
   padding: 0;
   color: #9fb3e0;
   font: 700 0.72rem/1.2 var(--display);
@@ -2975,7 +2975,7 @@ tr.row-selected {
    so nothing shifts up/down or sideways when the panel opens and closes. */
 @media (min-width: 961px) {
   .admin-layout {
-    grid-template-columns: 264px 1fr;
+    grid-template-columns: 252px 1fr;
     transition: grid-template-columns 0.25s ease;
   }
   .admin-layout.collapsed {
@@ -2985,10 +2985,11 @@ tr.row-selected {
   .admin-sidebar > button {
     box-sizing: border-box;
     flex: none;
-    width: 236px; /* = open width (264) minus sidebar padding: text lays out once and never re-wraps */
-    height: 56px;
-    padding-block: 6px;
+    width: 224px; /* = open width (252) minus sidebar padding: text lays out once and never re-wraps */
+    height: 44px;
+    padding-block: 4px;
     line-height: 1.2;
+    font-size: 0.9rem;
   }
   /* fixed to the screen's height and stuck under the header: only the main area scrolls */
   .admin-sidebar {
@@ -3014,14 +3015,14 @@ tr.row-selected {
   /* group label: fixed box; in the rail the text is hidden and a line is drawn in the same box */
   .nav-label {
     height: 14px;
-    margin: 16px 12px 4px;
+    margin: 12px 12px 3px;
     overflow: hidden;
     white-space: nowrap;
     transition: color 0.15s ease;
   }
   .official-avatar {
     flex: none; /* never squeezed, whatever the panel width */
-    min-width: 40px;
+    min-width: 36px;
   }
   .sidebar-bottom {
     position: sticky; /* on a short screen the menu scrolls, the profile stays in view */
@@ -3029,7 +3030,7 @@ tr.row-selected {
     z-index: 1;
     background: var(--hall-deep);
     box-sizing: border-box;
-    min-height: 73px; /* same height with or without the name text, so the avatar never shifts */
+    min-height: 62px; /* same height with or without the name text, so the avatar never shifts */
     padding-left: 4px; /* avatar sits in the same column as the icons */
   }
   .pin-btn .pin-icon {
@@ -3041,7 +3042,7 @@ tr.row-selected {
     transition: width 0.25s ease, box-shadow 0.25s ease;
   }
   .admin-layout.collapsed.peek .admin-sidebar {
-    width: 264px;
+    width: 252px;
     box-shadow: 8px 0 24px -8px rgba(11, 31, 77, 0.55);
   }
   /* rail: icons only, still in the same spot */
@@ -3063,7 +3064,7 @@ tr.row-selected {
     transition: transform 0.25s ease, color 0.15s ease, opacity 0.15s ease;
   }
   .admin-layout.collapsed:not(.peek) .admin-sidebar > button > i {
-    transform: translate(-180px, -15px) scale(0.45);
+    transform: translate(-168px, -12px) scale(0.45);
     color: transparent;
     box-shadow: 0 0 0 3px var(--hall-deep);
   }
@@ -3076,7 +3077,7 @@ tr.row-selected {
   }
   .sidebar-bottom > div:not(.official-avatar) {
     flex: none;
-    width: 170px;
+    width: 150px;
     white-space: nowrap;
     transition: opacity 0.2s ease 0.06s;
   }
@@ -5057,4 +5058,570 @@ tr.row-selected {
   .auth-login .auth-card {
     width: min(520px, 100%);
   }
+}
+
+
+/* ==========================================================================
+   RESIDENT VERIFICATION (3.1.2-d): My account > Resident verification
+   Details are locked, ID + selfie photos, steps, status boxes. Scoped to .me-page.
+   ========================================================================== */
+.me-page .form-card input[readonly],
+.me-page .form-card select:disabled {
+  background: var(--paper);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.verif-card {
+  margin-top: 24px;
+  padding: 24px;
+}
+.verif-card h2 {
+  margin-bottom: 6px;
+  font-size: 1.4rem;
+}
+.verif-sub {
+  margin: 0 0 18px;
+  color: var(--muted);
+}
+.verif-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.verif-steps li {
+  padding: 10px 6px;
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: center;
+}
+.verif-steps li b {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: 0 auto 4px;
+  background: var(--white);
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  font: 800 0.8rem var(--display);
+}
+.verif-steps li.current {
+  background: #fff8e0;
+  border-color: var(--sign);
+  color: var(--ink);
+}
+.verif-steps li.current b {
+  background: var(--sign);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.verif-steps li.done {
+  background: #e8f6ee;
+  border-color: #bfe3cf;
+  color: #14603c;
+}
+.verif-steps li.done b {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--white);
+}
+.verif-box {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  background: #eef3fc;
+  border-left: 6px solid var(--hall);
+  border-radius: 14px;
+}
+.verif-box b {
+  display: block;
+  margin-bottom: 4px;
+}
+.verif-box p {
+  margin: 0;
+}
+.verif-box.ok {
+  background: #e8f6ee;
+  border-left-color: var(--ok);
+}
+.verif-box.wait {
+  background: #fff8e0;
+  border-left-color: var(--sign);
+}
+.verif-box.stop {
+  background: #fdecee;
+  border-left-color: var(--tape);
+}
+.verif-card .reject-box {
+  border-radius: 14px;
+}
+.verif-field {
+  display: block;
+  margin-bottom: 16px;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.verif-field input,
+.verif-field select,
+.verif-proof-name {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 12px 14px;
+  background: var(--white);
+  border: 2px solid var(--field);
+  border-radius: 12px;
+  font-weight: 400;
+}
+.verif-field input:focus,
+.verif-field select:focus,
+.verif-proof-name:focus {
+  border-color: var(--hall);
+  outline: 3px solid var(--sign);
+  outline-offset: 0;
+}
+.verif-hint {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.verif-tips {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.verif-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.verif-photo {
+  padding: 14px;
+  background: var(--white);
+  border: 2px solid var(--line);
+  border-radius: 16px;
+}
+.verif-photo > b {
+  display: block;
+}
+.verif-photo > p {
+  margin: 2px 0 10px;
+  font-size: 0.9rem;
+}
+.verif-drop {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+  margin-bottom: 10px;
+  overflow: hidden;
+  background: var(--paper);
+  border: 2px dashed var(--field);
+  border-radius: 12px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.verif-drop.filled {
+  border-style: solid;
+  border-color: var(--ok);
+}
+.verif-drop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.verif-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.verif-actions .btn {
+  position: relative;
+  padding: 8px 14px;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.verif-actions .btn:focus-within {
+  outline: 3px solid var(--hall);
+  outline-offset: 2px;
+}
+.verif-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+.verif-proof-name {
+  margin-top: 10px;
+}
+.verif-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 0.95rem;
+}
+.verif-consent input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+}
+.verif-card .auth-error {
+  border-radius: 12px;
+}
+.verif-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.verif-alt {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+@media (max-width: 640px) {
+  /* order on phones: status, details, verification, shortcuts */
+  .me-page.profile-page .form-card {
+    order: 2;
+  }
+  .me-page.profile-page .verif-card {
+    order: 2; /* Get verified first, then the details */
+    margin: 0 0 16px;
+    padding: 18px;
+  }
+  .me-page.profile-page .details-card {
+    order: 3;
+    margin: 0 0 16px;
+    padding: 18px;
+  }
+  .verif-card h2 {
+    font-size: 1.3rem;
+  }
+  .verif-steps {
+    gap: 6px;
+  }
+  .verif-steps li {
+    padding: 8px 2px;
+    font-size: 0.75rem;
+  }
+  .verif-photos {
+    grid-template-columns: 1fr;
+  }
+  .verif-actions .btn {
+    flex: 1 1 auto;
+    min-height: 48px;
+  }
+  .verif-field input,
+  .verif-field select {
+    font-size: 1rem;
+  }
+  .verif-submit {
+    min-height: 54px;
+    font-size: 1.1rem;
+  }
+}
+.me-page .form-card .form-three {
+  margin-bottom: 18px;
+}
+
+/* Verification review page (staff) */
+.review-page { padding: 1rem; }
+.review-head { margin: .5rem 0 1rem; }
+.review-head h2 { margin: 0 0 .25rem; }
+.review-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 1.25rem; }
+.review-dl { margin: 0; }
+.review-dl div { display: grid; grid-template-columns: 9rem 1fr; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid #e5e7eb; }
+.review-dl dt { color: #6b7280; font-size: .85rem; }
+.review-dl dd { margin: 0; word-break: break-word; }
+.review-hint { margin-top: .75rem; font-size: .85rem; }
+.review-photo-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem; }
+.review-photo { margin: 0; }
+.review-photo-btn { display: block; width: 100%; padding: 0; border: 1px solid #d1d5db; border-radius: 8px; background: #f9fafb; cursor: zoom-in; overflow: hidden; }
+.review-photo-btn img { display: block; width: 100%; height: 170px; object-fit: contain; }
+.review-photo-wait { display: grid; place-items: center; height: 170px; border: 1px dashed #d1d5db; border-radius: 8px; text-align: center; padding: .5rem; }
+.review-photo figcaption { font-size: .85rem; margin-top: .25rem; color: #374151; }
+.review-actions { margin-top: 1.25rem; display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-start; }
+.review-actions .auth-error { flex-basis: 100%; }
+.review-reject { display: flex; flex-direction: column; gap: .5rem; width: 100%; max-width: 32rem; }
+.review-reject textarea { width: 100%; }
+.photo-zoom { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.85); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; padding: 1rem; }
+.photo-zoom img { max-width: 100%; max-height: 85vh; object-fit: contain; }
+@media (max-width: 760px) {
+  .review-grid { grid-template-columns: 1fr; }
+  .review-dl div { grid-template-columns: 7rem 1fr; }
+  .review-actions .btn { flex: 1 1 100%; }
+}
+
+/* Account update request */
+.upd-block { margin-top: .9rem; display: flex; flex-direction: column; gap: .5rem; align-items: flex-start; }
+.upd-list { margin: .35rem 0; padding-left: 1.1rem; }
+.upd-form { display: flex; flex-direction: column; gap: .6rem; width: 100%; max-width: 32rem; }
+.upd-form label { display: flex; flex-direction: column; gap: .2rem; }
+.upd-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.upd-staff { margin: 0 0 1rem; padding: .75rem; border: 1px solid #fde68a; background: #fffbeb; border-radius: 8px; }
+.upd-staff h4 { margin: 0 0 .5rem; }
+.upd-staff-item { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; padding: .6rem 0; border-top: 1px solid #fde68a; }
+.upd-staff-item .review-reject { flex-basis: 100%; }
+
+/* Clear Cache (Barangay settings) */
+.cache-card { margin-top: 1.5rem; padding: 1rem; border: 1px solid #fecaca; background: #fef2f2; border-radius: 8px; max-width: 36rem; }
+.cache-card h4 { margin: 0 0 .4rem; }
+.cache-form { display: flex; flex-direction: column; gap: .5rem; }
+
+/* ===== 3.1.2-i: unified verify banner, read-only My account, Get verified page ===== */
+.verify-banner {
+  display: block;
+  margin: 18px 0;
+  padding: 14px 16px;
+  background: #fff8e0;
+  color: var(--ink);
+  border-left: 6px solid var(--sign);
+  border-radius: 14px;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.verify-banner b { display: block; margin-bottom: 4px; font: 800 1.05rem/1.2 var(--display); }
+.verify-banner .btn { margin-top: 12px; }
+.hero-wrap .verify-banner { max-width: 34rem; }
+
+.details-card { margin-top: 16px; }
+.details-card h2 { margin: 0 0 .5rem; }
+.detail-list { margin: .75rem 0 0; }
+.detail-list > div { display: grid; grid-template-columns: 11rem 1fr; gap: .5rem 1rem; padding: .6rem 0; border-bottom: 1px solid #e5e7eb; }
+.detail-list > div:last-child { border-bottom: 0; }
+.detail-list dt { color: #6b7280; font-size: .9rem; }
+.detail-list dd { margin: 0; word-break: break-word; }
+.contact-edit-link { margin-left: .75rem; }
+.contact-edit { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.contact-edit input { flex: 1 1 12rem; min-width: 0; }
+
+.get-verified-box { display: flex; flex-direction: column; gap: .5rem; align-items: stretch; }
+.get-verified-box p { margin: 0; }
+.get-verified-btn { margin-top: .5rem; }
+
+.verify-page .back-link { margin-bottom: .75rem; }
+.wizard h2 { margin: 0 0 .25rem; }
+.wizard-step { display: flex; flex-direction: column; gap: .9rem; }
+.verif-nav { display: flex; justify-content: space-between; gap: .75rem; margin-top: .5rem; }
+.verif-nav .btn { min-width: 7rem; }
+.verif-nav .btn-primary { margin-left: auto; }
+.review-block { border: 1px solid #e5e7eb; border-radius: 10px; padding: .75rem 1rem; }
+.review-block header { display: flex; justify-content: space-between; align-items: center; }
+.review-block h3 { margin: 0; font-size: 1rem; }
+.review-thumbs { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; }
+.review-thumbs figure { margin: 0; width: 9.5rem; }
+.review-thumbs img { width: 100%; height: 7rem; object-fit: cover; border-radius: 8px; border: 1px solid #d1d5db; }
+.review-thumbs figcaption { font-size: .8rem; color: #374151; margin-top: .2rem; }
+@media (max-width: 640px) {
+  .detail-list > div { grid-template-columns: 1fr; gap: .1rem; }
+  .verif-nav { flex-direction: column-reverse; }
+  .verif-nav .btn { width: 100%; margin-left: 0; }
+  .review-thumbs figure { width: calc(50% - .4rem); }
+}
+.verify-banner > span { display: block; }
+
+/* ===== 3.1.2-k: compact admin dashboard (uses the site's own look) ===== */
+.admin-overview .admin-stat-grid { margin-bottom: 18px; }
+.admin-overview .admin-stat { padding: 14px 18px 12px; }
+.admin-overview .stat-main { font-size: 0.9rem; }
+.admin-overview .admin-stat b { margin: 2px 0 4px; font-size: 2rem; }
+.admin-overview .admin-stat em { font-size: 0.82rem; }
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+/* an odd one out takes the whole row, so nothing is left with an empty space beside it */
+.dash-grid > .dash-panel:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.dash-panel { min-width: 0; display: flex; flex-direction: column; padding: 16px 20px 8px; }
+.dash-panel .panel-heading { margin-bottom: 4px; }
+.dash-panel .panel-heading h3 { display: flex; align-items: center; gap: 8px; font-size: 1.1rem; }
+.dash-panel .text-link { font-size: 0.85rem; }
+/* every box has room for 3 rows, even when it holds 0 or 1 */
+.dash-list { flex: 1; min-height: 189px; display: flex; flex-direction: column; }
+.dash-panel .record-row { min-height: 63px; padding: 9px 0; gap: 12px; }
+.dash-panel .record-row b { display: block; font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-panel .record-row small { font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-panel .status-pill, .dash-panel .tag { white-space: nowrap; flex: none; }
+.dash-panel .small-action { padding: 4px 10px; font-size: 0.8rem; min-height: 0; }
+.dash-panel .row-end { display: flex; align-items: center; gap: 8px; flex: none; }
+.dash-quiet { flex: 1; display: grid; place-items: center; min-height: 140px; margin: 0; padding: 0; text-align: center; color: var(--muted); }
+.count-badge {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px;
+  border-radius: 999px; background: var(--sign); color: var(--ink); font: 800 0.75rem var(--display);
+}
+@media (max-width: 900px) {
+  .dash-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 3.1.2-n: the Mark verified confirm stays dim until the box is checked */
+.reject-actions .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 3.1.2-o: the whole resident row opens Resident Details */
+tr.row-link {
+  cursor: pointer;
+}
+tr.row-link:hover td {
+  background: #f4f7fd;
+}
+tr.row-link:focus-visible {
+  outline: 3px solid var(--sign);
+  outline-offset: -3px;
+}
+
+/* 3.2.1-h: dashboard rows that open a page */
+.record-row.row-link {
+  cursor: pointer;
+}
+.record-row.row-link:hover {
+  background: #f4f7fd;
+}
+.record-row.row-link:focus-visible {
+  outline: 3px solid var(--sign);
+  outline-offset: -3px;
+}
+.dash-panel .record-row.row-link {
+  padding-inline: 8px;
+  margin-inline: -8px;
+}
+
+/* 3.2.1-j: up to 3 pictures on Report Details */
+.photo-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.photo-slot {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  padding: 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.photo-slot.has-photo {
+  cursor: zoom-in;
+}
+.photo-slot.has-photo:hover {
+  border-color: var(--sign);
+}
+.photo-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo-slot.is-empty {
+  border-style: dashed;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.photo-note {
+  margin: 10px 0 0;
+}
+@media (max-width: 640px) {
+  .photo-slots {
+    gap: 8px;
+  }
+}
+
+/* 3.2.1-k: photos on the resident's concern report form */
+.photo-field {
+  margin: 4px 0 0;
+}
+.photo-field-title {
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+.photo-field-title small {
+  color: var(--muted);
+  font-weight: 600;
+}
+.photo-field .photo-slot {
+  position: relative;
+}
+.photo-add {
+  border: 2px dashed var(--line);
+  background: var(--white);
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+.photo-add:hover {
+  border-color: var(--sign);
+  background: #fffaf0;
+}
+.photo-add.is-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.photo-add input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.photo-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: var(--ink);
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.photo-remove:hover {
+  background: #b3261e;
+}
+.photo-hint {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.photo-field .photo-add {
+  display: grid !important;
+  place-items: center;
+  margin: 0;
+  text-align: center;
+}
+
+/* 3.2.1-m: a plain arrow at the end of a clickable row (no animation) */
+.row-chevron {
+  color: var(--muted);
+  font-size: 1.6rem;
+  line-height: 1;
 }

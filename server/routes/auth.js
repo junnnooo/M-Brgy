@@ -3,6 +3,9 @@ import { supabase, createAuthClient } from "../utils/supabase.js";
 import { check, httpError, MIN_PASSWORD, PENDING, VERIFIED } from "../utils/helpers.js";
 import { ACCOUNT_SELECT, ADMIN_WEIGHT, STAFF_WEIGHT, SUPER_WEIGHT, invalidateAccount, requireAuth, sectionsOf } from "../middleware/auth.js";
 import { standingFields, standingOf } from "./moderation.js";
+import {
+  changesLockedField, CIVIL_STATUS, cleanPhone, isPhone, parseBirthdate, pendingRequestOf, SEX,
+} from "../utils/verification.js";
 
 const router = Router();
 const RESIDENT_ROLE_ID = 1;
@@ -15,6 +18,9 @@ export const toMe = (a) => ({
   email: a.email,
   address: a.address ?? "",
   contact_number: a.contact_number ?? "",
+  birthdate: a.birthdate ?? "",
+  sex: a.sex ?? "",
+  civil_status: a.civil_status ?? "",
   verified: a.verification_status === VERIFIED,
   brgy_id: a.brgy_id,
   barangay: a.barangays ?? null,
@@ -116,25 +122,68 @@ router.get("/me", requireAuth, async (req, res) => {
   res.json(await toMeWithStanding(req.account));
 });
 
-router.patch("/me", requireAuth, async (req, res) => {
-  const { first_name, middle_name, last_name, address, contact_number } = req.body ?? {};
-  if (!first_name?.trim() || !last_name?.trim()) {
-    throw httpError(400, "First and last name are required.");
+// Birthdate, sex and civil status, only the ones the form sent (an older form that doesn't send them keeps what is saved)
+function newDetails(body) {
+  const out = {};
+  if (body.birthdate !== undefined) out.birthdate = body.birthdate ? parseBirthdate(body.birthdate) : null;
+  if (body.sex !== undefined) {
+    if (body.sex && !SEX.includes(body.sex)) throw httpError(400, "Please choose Male or Female.");
+    out.sex = body.sex || null;
   }
-  const updated = check(
-    await supabase
-      .from("accounts")
-      .update({
-        first_name: first_name.trim(),
-        middle_name: middle_name?.trim() || null,
-        last_name: last_name.trim(),
-        address: address?.trim() ?? "",
-        contact_number: contact_number?.trim() ?? "",
-      })
-      .eq("account_id", req.account.account_id)
-      .select(ACCOUNT_SELECT)
-      .single(),
-  );
+  if (body.civil_status !== undefined) {
+    if (body.civil_status && !CIVIL_STATUS.includes(body.civil_status)) throw httpError(400, "Please choose a valid civil status.");
+    out.civil_status = body.civil_status || null;
+  }
+  return out;
+}
+
+// A resident's details are locked while the account is verified or its verification waits for review.
+// Only the contact number can change then. (Verified residents change the rest through an account update request.)
+router.patch("/me", requireAuth, async (req, res) => {
+  const body = req.body ?? {};
+  const { first_name, middle_name, last_name, address, contact_number } = body;
+
+  const contact = contact_number === undefined ? undefined : cleanPhone(contact_number);
+  if (contact && !isPhone(contact)) throw httpError(400, "Please enter a valid mobile number, like 09171234567.");
+
+  const locked = !req.isStaff && (req.isVerified || Boolean(await pendingRequestOf(req.account.account_id)));
+  let changes;
+  if (locked) {
+    if (changesLockedField(body, req.account)) {
+      throw httpError(
+        403,
+        req.isVerified
+          ? "Your details are locked because your account is verified. Send an account update request to change them."
+          : "Your details can't be changed while your verification is waiting for review.",
+      );
+    }
+    changes = contact === undefined ? {} : { contact_number: contact };
+    // A verified resident may fill in a detail that is still empty (accounts from before the new details),
+    // but never change one that is already filled.
+    if (req.isVerified) {
+      const fill = { ...(body.address?.trim() ? { address: body.address.trim() } : {}), ...newDetails(body) };
+      for (const [key, value] of Object.entries(fill)) {
+        if (value && !String(req.account[key] ?? "").trim()) changes[key] = value;
+      }
+    }
+  } else {
+    if (!first_name?.trim() || !last_name?.trim()) {
+      throw httpError(400, "First and last name are required.");
+    }
+    changes = {
+      first_name: first_name.trim(),
+      middle_name: middle_name?.trim() || null,
+      last_name: last_name.trim(),
+      address: address?.trim() ?? "",
+      contact_number: contact ?? "",
+    };
+    Object.assign(changes, newDetails(body));
+  }
+
+  const updated = Object.keys(changes).length
+    ? check(await supabase.from("accounts").update(changes).eq("account_id", req.account.account_id).select(ACCOUNT_SELECT).single())
+    : req.account;
+  invalidateAccount(req.account.account_id);
   res.json(await toMeWithStanding(updated));
 });
 

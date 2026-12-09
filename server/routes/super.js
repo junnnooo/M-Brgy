@@ -4,6 +4,7 @@ import { supabase } from "../utils/supabase.js";
 import { PLACE_SELECT, VERIFIED, check, fullName, httpError, placeOf, toDay } from "../utils/helpers.js";
 import { SECTIONS, invalidateAccount, requireAuth, requireSuper, staffSections } from "../middleware/auth.js";
 import { notifyAccount } from "../utils/notify.js";
+import { wipeVerificationRecords } from "../utils/verification.js";
 
 // Super Admin only (the "Admin" role). Account modification: list, create staff, reset password, delete.
 // A Super Admin works inside their own barangay only. Only the Owner (req.isAdmin) sees every barangay.
@@ -235,6 +236,9 @@ router.delete("/accounts/:id", requireAuth, requireSuper, async (req, res) => {
   });
   if (error) throw httpError(400, `Couldn't delete the account: ${error.message}`);
 
+  // Verification photos and saved details go first (a closed login can't be retried by the resident)
+  await wipeVerificationRecords(id);
+
   check(
     await supabase
       .from("accounts")
@@ -242,6 +246,11 @@ router.delete("/accounts/:id", requireAuth, requireSuper, async (req, res) => {
         email: DELETED_EMAIL, // the name stays for the records, the email is what marks the row as deleted
         address: "",
         contact_number: "",
+        birthdate: null,
+        sex: null,
+        civil_status: null,
+        verification_rejections: 0,
+        verification_locked_until: null,
         deleted_at: new Date().toISOString(),
       })
       .eq("account_id", id)

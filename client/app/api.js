@@ -3,14 +3,13 @@ const API_URL = location.port === "5173" ? "http://localhost:3000/api" : "/api";
 const ACCESS_KEY = "kabrgy_access_token";
 const REFRESH_KEY = "kabrgy_refresh_token";
 
-// Image upload limits (also enforce these in your Cloudinary upload preset / server)
 const MAX_IMAGE_MB = 5;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const api = {
   accessToken: localStorage.getItem(ACCESS_KEY),
   refreshToken: localStorage.getItem(REFRESH_KEY),
-  onAuthLost: null, // set by the app: called when the session can't be renewed
+  onAuthLost: null,
 
   setTokens({ access_token, refresh_token }) {
     this.accessToken = access_token;
@@ -47,15 +46,15 @@ const api = {
         body: JSON.stringify({ refresh_token: this.refreshToken }),
       });
     } catch (e) {
-      return false; // network problem: keep the session, the next request will try again
+      return false;
     }
 
     if (res.status === 401 || res.status === 403) {
-      this.clearTokens(); // the server rejected the token: the session is really over
+      this.clearTokens();
       if (this.onAuthLost) this.onAuthLost();
       return false;
     }
-    if (!res.ok) return false; // temporary server problem: keep the session
+    if (!res.ok) return false;
 
     try {
       this.setTokens(await res.json());
@@ -96,19 +95,29 @@ const api = {
     return data;
   },
 
+  async blob(path, retry = true) {
+    const headers = this.accessToken ? { Authorization: `Bearer ${this.accessToken}` } : {};
+    let res;
+    try {
+      res = await fetch(`${API_URL}${path}`, { headers });
+    } catch (e) {
+      throw new Error("Can't reach the server.");
+    }
+    if (res.status === 401 && retry && (await this.refresh())) return this.blob(path, false);
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `Photo failed to load (${res.status})`);
+    }
+    return URL.createObjectURL(await res.blob());
+  },
+
   get(path) { return this.request(path); },
   post(path, body = {}) { return this.request(path, { method: "POST", body }); },
   patch(path, body = {}) { return this.request(path, { method: "PATCH", body }); },
   put(path, body = {}) { return this.request(path, { method: "PUT", body }); },
   del(path) { return this.request(path, { method: "DELETE" }); },
 
-  // ---------------------------------------------------------------------------
   // Cloudinary images
-  // ---------------------------------------------------------------------------
-
-  // Uploads one image straight to Cloudinary using a signature from our server.
-  // `type` must be one of the folders the server allows (e.g. "reports", "announcements",
-  // "profiles", "requests"). Returns { url, publicId } - save BOTH in Supabase.
   async uploadImage(file, type) {
     if (!file) throw new Error("No file selected.");
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
@@ -118,10 +127,8 @@ const api = {
       throw new Error(`Image is too large (max ${MAX_IMAGE_MB} MB).`);
     }
 
-    // 1) Ask our server for a signature (goes through the normal auth + token refresh)
     const sig = await this.post("/uploads/sign", { type });
 
-    // 2) Send the file directly to Cloudinary (no Authorization header here!)
     const form = new FormData();
     form.append("file", file);
     form.append("api_key", sig.apiKey);
@@ -146,9 +153,64 @@ const api = {
     return { url: data.secure_url, publicId: data.public_id };
   },
 
-  // Deletes an image by its Cloudinary public_id (the server checks who is allowed to).
   deleteImage(publicId) {
     return this.request("/uploads", { method: "DELETE", body: { publicId } });
+  },
+
+  async prepareImage(file) {
+    if (!file || file.size <= 800 * 1024) return file;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      if (bitmap.close) bitmap.close();
+      const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+      if (blob && blob.size < file.size) {
+        return new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.jpg`, { type: "image/jpeg" });
+      }
+    } catch (e) {
+    }
+    return file;
+  },
+
+  // Sends ONE private verification photo (slot: front, back, selfie or proof) straight to Cloudinary.
+  // The server gives the signature and the private folder. Returns the public_id to send to /verification/submit.
+  uploadVerificationPhoto(file, slot) {
+    return this.uploadPrivatePhoto(file, "/uploads/verification/sign", { slot });
+  },
+
+  // Sends ONE private photo of a concern report. Returns the public_id to send with the report.
+  uploadReportPhoto(file) {
+    return this.uploadPrivatePhoto(file, "/uploads/report/sign", {});
+  },
+
+  async uploadPrivatePhoto(file, signPath, signBody) {
+    if (!file) throw new Error("No photo selected.");
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      throw new Error("Only JPG, PNG or WEBP photos are allowed.");
+    }
+    const ready = await this.prepareImage(file);
+    if (ready.size > MAX_IMAGE_MB * 1024 * 1024) {
+      throw new Error(`That photo is too large (max ${MAX_IMAGE_MB} MB).`);
+    }
+
+    const { upload_url, ...fields } = await this.post(signPath, signBody);
+    const form = new FormData();
+    for (const [key, value] of Object.entries(fields)) form.append(key, value);
+    form.append("file", ready); // the file goes last
+
+    let res;
+    try {
+      res = await fetch(upload_url, { method: "POST", body: form });
+    } catch (e) {
+      throw new Error("Couldn't reach the image service. Check your connection.");
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data.error && data.error.message) || "Photo upload failed. Please try again.");
+    return data.public_id;
   },
 
   // Turns a stored Cloudinary URL into an optimized one (auto format/quality, resized).

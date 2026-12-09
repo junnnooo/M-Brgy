@@ -14,6 +14,9 @@ import barangaysRouter from "./routes/barangays.js";
 import notificationsRouter from "./routes/notifications.js";
 import superRouter from "./routes/super.js";
 import uploadsRouter from "./routes/uploads.js";
+import verificationRouter from "./routes/verification.js";
+import accountUpdatesRouter from "./routes/accountUpdates.js";
+import { startCleanup } from "./utils/cleanup.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -46,6 +49,8 @@ app.use("/api/barangays", barangaysRouter);
 app.use("/api/notifications", notificationsRouter);
 app.use("/api/super", superRouter);
 app.use('/api/uploads', uploadsRouter);
+app.use("/api/verification", verificationRouter);
+app.use("/api/account-updates", accountUpdatesRouter);
 
 app.use(express.static(path.join(__dirname, "../client")));
 
@@ -62,4 +67,5 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, () => {
   console.log(`kaBRGY API running at http://localhost:${PORT}`);
+  startCleanup(); // removes old verification photos every hour
 });

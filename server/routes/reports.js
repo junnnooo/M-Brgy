@@ -6,6 +6,7 @@ import {
 } from "../utils/helpers.js";
 import { requireActiveAccount, requireAuth, requireSection, requireStaff } from "../middleware/auth.js";
 import { notifyAccount } from "../utils/notify.js";
+import { MAX_REPORT_BYTES, MAX_REPORT_PHOTOS, inspectPrivateImage, reportFolder } from "../utils/cloudinary.js";
 import { LIVE_REPORT_STATUSES, MAX_ACTIVE } from "./moderation.js";
 
 const router = Router();
@@ -26,6 +27,7 @@ const toReport = (r) => {
     created: toDay(r.created_at),
     updated: toDay(r.created_at),
     archived: Boolean(r.archived_at),
+    photo_count: Array.isArray(r.images) ? r.images.length : 0,
     name: fullName(a),
     email: a?.email ?? "",
     ...placeOf(r),
@@ -93,10 +95,32 @@ router.get("/:id", requireAuth, async (req, res) => {
 });
 
 router.post("/", requireAuth, requireActiveAccount, async (req, res) => {
+  if (!req.isVerified) throw httpError(403, "Only verified residents can send concern reports.");
   const { category, location, description, brgy_id } = req.body ?? {};
   if (![category, location?.trim(), description?.trim(), brgy_id].every(Boolean)) {
     throw httpError(400, "Please fill in every field.");
   }
+
+  // 1 to 3 photos of the concern are required. Each must be one this resident just uploaded to their own folder.
+  const ids = Array.isArray(req.body?.images) ? req.body.images : [];
+  if (!ids.length) throw httpError(400, "Please add at least one photo of the concern.");
+  if (ids.length > MAX_REPORT_PHOTOS) throw httpError(400, `You can add up to ${MAX_REPORT_PHOTOS} photos.`);
+  const own = `${reportFolder(req.account.account_id)}/`;
+  if (new Set(ids).size !== ids.length || !ids.every((id) => typeof id === "string" && id.startsWith(own))) {
+    throw httpError(400, "One of the photos is not valid. Please upload it again.");
+  }
+  for (const id of ids) {
+    let info;
+    try {
+      info = await inspectPrivateImage(id);
+    } catch {
+      throw httpError(400, "One of the photos was not uploaded. Please upload it again.");
+    }
+    if (!["jpg", "jpeg", "png", "webp"].includes(info.format) || info.bytes > MAX_REPORT_BYTES) {
+      throw httpError(400, "Photos must be JPG, PNG or WEBP and at most 5 MB.");
+    }
+  }
+
   const { count, error: countError } = await supabase
     .from("reports")
     .select("report_id", { count: "exact", head: true })
@@ -120,6 +144,7 @@ router.post("/", requireAuth, requireActiveAccount, async (req, res) => {
         status: "Submitted",
         account_id: req.account.account_id,
         brgy_id,
+        images: ids.map((public_id) => ({ public_id })),
       })
       .select(SELECT)
       .single(),

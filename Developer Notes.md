@@ -1,10 +1,313 @@
 # kaBRGY
 ## Be Heared, Be Transparent, Be Notified, Your Barangay Is Just One Click Away
+## Verion: 3.2.1
 
 This is the Developer Notes Tab that shows the progress of the build and how it grows,
 as well as the remarks each developers had after their own update.
 
 This will serve as a guide for other developers!
+## Version: 3.2.1-h (UI/UX OVERHAUL UPDATE PART 8: CLICKABLE DASHBOARD ROWS)
+Click a row in the Overview boxes to open it, so the View button is not needed.
+
+    (-) Removed the View button from "Recently created accounts"
+    (+) Each account row in "Recently created accounts" is clickable and opens Resident Details
+        >   Light blue shade shows when you hover, and Tab then Enter also works
+    (+) Each row in "Resident verification requests" is clickable and opens the review page
+        >   The Review button is still there and works the same
+    (~) Updated client/app/index.html and style.css
+    (~) Version tag is now ?v=3.2.1-h on style.css, api.js and app.js
+
+## Version: 3.2.1-g (UI/UX OVERHAUL UPDATE PART 7: CLICKABLE RESIDENT ROWS)
+Click anywhere on a resident row in Resident Accounts to open Resident Details.
+
+    (-) Removed the circle arrow button from the Resident Accounts list
+    (+) The whole row is now clickable, with a light blue shade when you hover
+        >   Works on the Deactivated tab too
+        >   You can also use the Tab key and press Enter on a row
+    (~) The Review button, the warning count and History still work on their own and do not open the row
+    (~) Updated client/app/index.html and style.css
+    (~) Version tag is now ?v=3.2.1-g on style.css, api.js and app.js
+
+## Version: 3.2.1-f (UI/UX OVERHAUL UPDATE PART 6: MARK VERIFIED SAFETY NET)
+Mark verified is now only in Resident Details and asks you to confirm first.
+
+    (-) Removed the "Mark verified" button from the Resident Accounts list
+        >   Only Review (for Pending residents) and the arrow are left there
+    (+) Added a confirm box when you click Mark verified in the Quick actions of Resident Details
+        >   Warns that this skips the Online Verification and assumes the resident did an on-site verification
+        >   Has a check box you must tick before the Mark verified button works
+        >   Tells you that for a false verification you can use Revoke verification in the Actions tab
+    (~) Updated client/app/index.html, app.js and style.css
+    (~) Version tag is now ?v=3.2.1-f on style.css, api.js and app.js
+
+## Version: 3.2.1-e (UI/UX OVERHAUL UPDATE PART 5: UNVERIFIED, PENDING, VERIFIED TAGS)
+Residents now have only 3 tags everywhere on the admin side.
+
+    (+) Unverified (gray-blue): has not sent an online verification yet, usually a fresh account
+    (+) Pending (yellow): sent an online verification and is waiting for review
+    (+) Verified (green): passed the verification
+    (↑) Resident Accounts list and the Resident Details page now use these 3 tags
+        >   The old "Pending verification", "Not verified" and "In review" tags are gone
+        >   The Verification line in Account information uses the same words
+    (↑) Filter tabs are now All, Unverified, Pending, Verified and Deactivated
+        >   The "To review" tab is removed because Pending is the same thing now
+        >   The Overview "View all" for verification requests opens the Pending tab
+    (↑) The Resident profiles card on the Overview and the top counts now show Unverified and Pending
+    (~) The Resident Accounts number in the sidebar now counts only Pending residents (plus appeals and account changes)
+        >   Fresh unverified accounts are not counted because nothing needs review yet
+    (~) Updated client/app/index.html and app.js
+    (~) Version tag is now ?v=3.2.1-e on style.css, api.js and app.js
+
+## Version: 3.2.1-d (UI/UX OVERHAUL UPDATE PART 4: SLIMMER ADMIN SIDEBAR)
+Made the admin sidebar smaller so it is less blocky. The look and the open and close animation are the same.
+
+    (↑) The sidebar is narrower when open (264px to 252px)
+    (↑) Each button is shorter (56px to 44px) and the text is a little smaller
+        >   Every label now fits on one line, even "Resident Accounts" and "Document requests"
+    (↑) Less space between the buttons, the group names (ACCOUNTS, SERVICES, SYSTEM) and the top of the sidebar
+    (↑) The number badges and your profile box at the bottom are a bit smaller
+    (~) The icon-only mode still works the same, and the badge still shrinks onto the icon
+        >   Moved its position to match the new button size
+    (~) Updated client/app/style.css and index.html
+    (~) Version tag is now ?v=3.2.1-d on style.css, api.js and app.js
+
+## Version: 3.2.1-c (UI/UX OVERHAUL UPDATE PART 3: COMPACT ADMIN DASHBOARD)
+Made the admin Overview compact again while keeping the official look. Nothing was removed.
+
+    (~) The 4 number cards are back to the original joined bar
+        >   Hover on a card and it lifts up a little with a soft yellow glow behind it
+    (↑) Every box now has room for 3 rows, even when it has 0 or 1 items
+        >   Recent document requests, Recent concern reports, Recently created accounts, Resident verification requests and Recent announcements
+        >   The boxes sit in 2 columns and are sized to fit the screen
+    (+) Empty boxes now say "It's quiet now, check back later..."
+    (↑) Rows are 2 short lines with the status on the right
+        >   The barangay, city and province line shows when you hover on a row
+    (+) Added a small number badge beside "Resident verification requests" showing how many are waiting
+    (~) The boxes still fit the permissions of the account
+        >   Cards and boxes the account can't use are not shown, and an odd one out takes the whole row
+        >   Works on the phone too
+    (~) Updated client/app/index.html and style.css
+    (~) Version tag is now ?v=3.2.1-c on style.css, api.js and app.js
+
+## Version: 3.2.1-b (UI/UX OVERHAUL UPDATE PART 2: ADMIN OVERVIEW)
+Split "Recent resident verification requests" in the admin Overview into two boxes.
+
+    (+) Added "Recently created accounts" (5 newest accounts, the newest is on top and older ones move down)
+        >   Shows the name, email, the date they joined and a status (Verified, In review or Not verified)
+        >   Has a View button that opens the resident
+    (+) Added "Resident verification requests" (5 requests, the first one sent is on top)
+        >   Shows the name, the kind of ID and the date it was sent
+        >   Has a Review button that opens the review page
+        >   View all opens Resident Accounts with the "To review" filter
+    (+) Added the join date (created) to the resident list in server/routes/accounts.js
+
+    (↑) Updated client/app/index.html and app.js
+    (-) Removed the old "Recent resident verification requests" box
+    (~) Version tag is now ?v=3.2.1-b on style.css, api.js and app.js
+
+## Version: 3.2.1-a (UI/UX OVERHAUL UPDATE PART 1: NEW LOOK FOR VERIFICATION)
+Changed how the verification looks. My account only shows your details and the Get verified button. The steps are on their own page.
+
+    (+) Added the Get verified page
+        >   Step 1 is Your details (name, address, birthdate, sex, civil status, contact number). It saves when you press Next
+        >   Step 2 is Valid ID (kind of ID, front, back and the optional proof of residency)
+        >   Step 3 is Selfie
+        >   Step 4 shows everything you typed and all the photos for a last check. Each part has a Change button, even the photos
+        >   After pressing Change, the Save and review button brings you straight back to step 4
+        >   Next stays off until the step is complete. Back and Cancel are always there
+    (+) Added the Get verified button in My account (it says Try again after a rejection)
+    (+) Added "Your details" in My account. It only shows the details, empty ones say "Not provided yet"
+    (+) Added a small Edit link for the contact number. It is the only detail you can change there
+    (+) Added the same yellow "not verified" banner on Home (web and phone), Services, Request a document and Report a concern
+        >   The banner button only brings you to your profile, where you press Get verified
+
+    (↑) Updated client/app/index.html, style.css and app.js
+    (~) The yellow banner was only on the phone Home before. Now it is on the web too
+    (~) Replaced the old "Resident verification required" boxes with the new banner
+    (~) Fixed: the Home banner button sat beside the last word on the phone
+    (~) Fixed: on the phone, My account showed Your details before the Get verified card
+    (~) Version tag is now ?v=3.2.1-a on style.css, api.js and app.js
+    (-) Removed the edit form in My account (the details can only be changed in Get verified)
+
+    (*) Verified residents with empty details (old accounts) fill them using "Request a change to my details"
+    (*) If you leave the Get verified page halfway, the photos stay until you reload the page
+    
+## Version: 3.1.2-h (VERIFICATION OVERHAUL PART 9: FULL TEST)
+Tested the whole verification from start to end with dummy IDs. Found and fixed 1 bug.
+
+    (+) Tested the full trip in a real browser with the real server code (Supabase and Cloudinary were pretend)
+        >   New resident finishes details, sends Driver's License front, back and selfie (big photos)
+        >   Staff opens the review page and sees the photos. Rejects with a reason
+        >   Resident sees the reason and tries left. Gets a notification
+        >   2 more rejections, then the 3 day wait. The form is hidden and the server also says no
+        >   After the wait, sends a Passport (front and selfie only) and staff approve it
+        >   The resident's page turns Verified without reload
+        >   Account update request approved and the new address shows
+        >   Clean-up keeps the photos before 3 days and deletes them after
+        >   Clear Cache removes the photos and the resident can send again
+    (+) Tested who can open a photo: other barangay staff 404, other resident 403, not logged in 401, right staff 200
+
+    (~) Fixed: after a resident was verified, "Request a change to my details" did not show until the page was reloaded. Fixed in client/app/app.js
+    (~) Version tag is now ?v=3.1.2-h on style.css, api.js and app.js
+
+## Version: 3.1.2-g (VERIFICATION OVERHAUL PART 8: PHOTO CLEAN-UP AND CLEAR CACHE)
+The photos are now deleted by themselves 3 days after approval or rejection. Super Admins can also clear the photos of their barangay.
+
+    (+) Added server/utils/cleanup.js
+        >   Every hour, deletes the photos of requests that were approved or rejected more than 3 days ago
+        >   If Cloudinary is down, the photos stay and it tries again the next hour
+        >   Also deletes photos that were uploaded but never sent (older than 24 hours)
+        >   Runs 1 minute after the server starts
+    (+) Added Clear Cache in Barangay Settings (Super Admin only, for testing)
+        >   You must type the barangay name to confirm
+        >   Deletes only the verification photos of your own barangay, other images are not touched
+        >   Requests still waiting go to "Needs Resubmission". The resident gets a notification and sends the photos again. It does not count as a rejection
+        >   If Cloudinary can't be reached, nothing is changed
+    (+) Added POST /api/barangays/:id/clear-cache
+    (+) Added deleteBarangayVerificationImages(), listVerificationPhotos() and deletePhotosById() in server/utils/cloudinary.js
+
+    (↑) Updated server/routes/barangays.js (Super Admins can now save the address and office hours of their own barangay)
+    (↑) Updated server/index.js (starts the clean-up)
+    (↑) Updated client/app/index.html, style.css and app.js
+    (~) Only the Owner can change the barangay name. For Super Admins it is read-only
+    (~) Staff who are not Super Admins can see the settings but can't save them (before, nobody but the Owner could save)
+    (~) Version tag is now ?v=3.1.2-g on style.css, api.js and app.js
+
+## Version: 3.1.2-f (VERIFICATION OVERHAUL PART 7: ACCOUNT UPDATE REQUEST)
+Verified residents can now ask to change their locked details. Staff check it first, then the new details are saved.
+
+    (+) Added server/migrations/003_account_updates.sql (new table account_update_requests, run it in Supabase)
+    (+) Added server/routes/accountUpdates.js
+        >   GET /api/account-updates/me, shows the waiting or last request
+        >   POST /api/account-updates, sends a request
+        >   DELETE /api/account-updates/mine, cancels the waiting request
+        >   GET /api/account-updates, POST /:id/approve and POST /:id/reject for staff
+    (+) Added "Request a change to my details" in My account (for verified residents)
+        >   Can change name, address, birthdate, sex and civil status. A reason is needed
+        >   Only the details that really changed are sent
+        >   Shows the old and new details while waiting, with a Cancel request button
+        >   Shows the reason when staff reject it
+    (+) Added "Account update requests" box on top of Resident Accounts for staff, with Approve and Reject (reason needed)
+    (+) The sidebar count of Resident Accounts also counts update requests
+    (+) The resident gets a notification when the request is approved or rejected
+    (+) When approved, the resident's page shows the new details by itself
+
+    (↑) Updated server/index.js (added /api/account-updates)
+    (↑) Updated client/app/index.html, style.css and app.js
+    (~) The locked note now says to send an account update request, not to visit the barangay hall
+    (~) Version tag is now ?v=3.1.2-f on style.css, api.js and app.js
+
+    (*) A resident can only have one waiting request at a time
+    (*) No photo proof for update requests yet, staff decide from the reason
+    
+## Version: 3.1.2-e (VERIFICATION OVERHAUL PART 6: STAFF SCREENS)
+Staff can now review the online verification requests. They see the details and the photos side by side, then approve or reject.
+
+    (+) Added a Review button for residents who sent an ID (Overview, Resident Accounts list and the resident details page)
+    (+) Added the Review page in the staff panel
+        >   Details sent on the left (name, birthdate, sex, civil status, address, contact, email)
+        >   ID front, ID back, selfie and proof of residency on the right. Tap a photo to make it bigger
+        >   Approve button
+        >   Reject button with a reason box (at least 5 characters). The resident sees the reason
+        >   A note that 3 rejections in a row means 3 days of waiting
+    (+) Added a "To review" filter in Resident Accounts
+    (+) Overview now shows how many requests are waiting to be reviewed
+    (+) Added api.blob() in client/app/api.js (gets a private photo with the login, because a normal image tag can't send it)
+    (+) Added openReview(), closeReview(), approveReview(), rejectReview() and loadVerifRequests() in client/app/app.js
+    (+) The list of waiting requests updates by itself every 10 seconds
+
+    (↑) Updated client/app/index.html, style.css, app.js and api.js (the new styles are at the end of style.css)
+    (~) "Mark verified" is still there for residents with no online request (the barangay hall way)
+    (~) If two staff review the same request, the second one sees "Someone else already reviewed this request"
+    (~) Photos are only loaded in the browser while the Review page is open, they are not saved anywhere
+    (~) Version tag is now ?v=3.1.2-e on style.css, api.js and app.js
+
+    (*) Staff don't get a notification when a new request comes in, they see it in the list and the count
+    (*) The 3 day photo delete
+
+## Version: 3.1.2-d (VERIFICATION OVERHAUL PART 5: RESIDENT SCREENS)
+Residents can now verify online in My account. Fill in the details, send a valid ID and a selfie, then wait for the staff.
+ 
+    (+) Added Birthdate, Sex and Civil status in My account
+    (+) Added the Resident verification card in My account
+        >   Kind of ID: National ID, Driver's License, Passport, UMID / SSS / GSIS, PRC ID, Others
+        >   Photo boxes with a preview. Passport and Others only need the front photo. Proof of residency is optional
+        >   The selfie opens the front camera on phones, there is a "From gallery" button too
+        >   A checkbox to agree before sending
+    (+) The card shows Waiting for review, You are verified, the reason when rejected with the tries left, and the date when the resident must wait
+    (+) Added api.prepareImage() and api.uploadVerificationPhoto() in client/app/api.js (big photos are made smaller to 1600px before sending, so they pass the 5MB limit)
+    (+) Added loadVerification(), submitVerification(), pickPhoto(), clearPhoto() and more in client/app/app.js
+    (+) The page updates by itself when staff approve
+    (+) The Report a concern page now asks to verify first, like the document page
+ 
+    (↑) Updated client/app/index.html, style.css and app.js
+    (↑) Updated routes/auth.js and utils/verification.js 
+    (~) Name, address, birthdate, sex and civil status are greyed out when verified or waiting for review. Contact number can still change
+    (~) The "visit the barangay hall" notices now say to verify in My account first. Visiting is still allowed. Changed in Home, Services, Request a document and the User guide
+    (~) The status pill now shows Pending verification, Under review or Verified resident
+    (~) On phones the order is status, details, verification, then User guide and Log out
+    (~) Version tag is now ?v=3.1.2-d on style.css, api.js and app.js
+ 
+    (*) The staff side is not changed yet, "Mark verified" still works like before
+    (*) A resident can't cancel a sent verification, must wait for the staff
+    (*) Verified residents can't change a filled detail yet
+
+## Version: 3.1.2-c (VERIFICATION OVERHAUL PART 4: SERVER RULES)
+Residents can now send their ID and selfie online and staff can approve or reject it. This part is the server only, the screens come next.
+
+    (+) Added server/routes/verification.js
+        >   GET /api/verification/me, shows where the resident is in the verification
+        >   POST /api/verification/submit, sends the ID and selfie
+        >   GET /api/verification and GET /api/verification/:id, the list and one request for staff
+        >   POST /api/verification/:id/approve and POST /api/verification/:id/reject
+    (+) Added server/utils/verification.js (3 tries, 3 days wait, 3 days to keep photos, ID types)
+    (+) Resident must complete the details first
+    (+) ID types: National ID, Driver's License, Passport, UMID / SSS / GSIS, PRC ID, Others. Passport and Others need the front photo only. Selfie is always needed
+    (+) Server checks the real size and type of each photo, bad ones are deleted
+    (+) Reject needs a reason, the resident gets a notification on approve and reject
+    (+) 3 rejections in a row = wait for 3 days, then 3 new tries
+    (+) Delete Account now deletes the verification photos and details too
+
+    (↑) Updated routes/auth.js
+    (↑) Updated routes/accounts.js
+    (↑) Updated routes/reports.js
+    (↑) Updated routes/super.js, index.js
+
+    (~) Name, address, birthdate, sex and civil status are locked when verified or waiting for review. Contact number can still change
+    (~) Old form that doesn't send the new details will not erase the saved ones
+
+    (*) Staff don't get a notification for new requests yet, they see it on the list only
+    (*) Photos are not deleted on time yet, only the date is saved
+    (*) Verified residents can't change their locked details yet
+
+## Version: 3.1.2-b (VERIFICATION OVERHAUL PART 3: PRIVATE PHOTOS)
+ID and selfie photos are private now. No one can open them with a link.
+
+    (+) POST /api/uploads/verification/sign, gives a signature for one verification photo
+    (+) GET /api/uploads/verification/:id/:slot, staff can see a photo. Only staff with Residents access in the same barangay
+    (+) Added functions in server/utils/cloudinary.js to delete photos and to check a saved photo
+    (+) Limit of 15 uploads per hour for each resident
+
+    (↑) Updated routes/uploads.js and utils/cloudinary.js
+    (~) Photos are saved in m-brgy/verification/barangay id/resident id
+    (~) Announcement photos in POST /api/uploads/sign need a staff account now
+    (-) Removed DELETE /api/uploads, anyone logged in could delete any image before
+
+    (*) Nothing uses POST /api/uploads/sign yet
+    (*) Clear Cache button is not made yet, only the function
+
+## Version: 3.1.2-a (VERIFICATION OVERHAUL PART 2: DATABASE)
+Added the Database parts for the online verification. Nothing changes on the website yet.
+
+    (+) Added server/migrations/001_verification.sql
+        >   accounts: birthdate, sex, civil_status, verification_rejections, verification_locked_until
+        >   New table verification_requests, saves each ID and selfie sending, the status, who checked it, the reason if rejected and the date to delete the photos
+    (+) Added server/migrations/002_lock_browser_writes.sql, only the server can add, change or delete data. Before, a logged in user could edit their own account row straight from Supabase
+
+    (~) Old accounts are not changed, Verified stays Verified
+
+    (*) Test both on a test Supabase first. Run 002 on live only after checking SUPABASE_SERVICE_KEY is set in Render
+
 ## Version: 3.1.1 (VERIFICATION OVERHALL PART 1: CLOUDINARY API INTEGRATION)
 Images now go through Cloudinary instead of Supabase. The server signs the upload and the browser sends the image straight to Cloudinary.
 
@@ -18,8 +321,8 @@ Images now go through Cloudinary instead of Supabase. The server signs the uploa
     (+) Added image_public_id in the Database, next to the image url
     (+) Residents, Admins and Owners can now upload and delete images
 
-    (↑) Updated index.js (new route /api/uploads)
-    (↑) Updated package.json (cloudinary)
+    (↑) Updated index.js
+    (↑) Updated package.json
     (↑) Updated client/app/api.js
 
     (~) Images are saved in the m-brgy folder in Cloudinary

@@ -7,11 +7,11 @@ import {
 import { invalidateAccount, requireAuth, requireSection, requireStaff } from "../middleware/auth.js";
 import { notifyAccount } from "../utils/notify.js";
 import { MAX_WARNINGS, standingFields, standingOf } from "./moderation.js";
+import { addDays, KEEP_DAYS } from "../utils/verification.js";
 
 const router = Router();
 const RESIDENT_ROLE_ID = 1;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// The staff list only shows these; everything else on the row is not downloaded.
 const LIST_COLUMNS =
   "account_id, first_name, middle_name, last_name, email, address, contact_number, verification_status, deactivated_at, deactivation_reason";
 
@@ -243,27 +243,40 @@ router.patch("/:id/verification", requireAuth, requireStaff, requireSection("res
   const existing = check(
     await supabase
       .from("accounts")
-      .select("account_id, brgy_id, verification_status")
+      .select("account_id, brgy_id, verification_status, role_id")
       .eq("account_id", req.params.id)
       .is("deleted_at", null)
       .maybeSingle(),
   );
-  if (!existing || !canTouchBarangay(req.account, existing.brgy_id)) {
+  // Residents only: this button can't touch staff accounts
+  if (!existing || existing.role_id !== RESIDENT_ROLE_ID || !canTouchBarangay(req.account, existing.brgy_id)) {
     throw httpError(404, "Resident not found.");
   }
 
+  const now = new Date().toISOString();
   const updated = check(
     await supabase
       .from("accounts")
       .update({
         verification_status: verified ? VERIFIED : PENDING,
-        verified_at: verified ? new Date().toISOString() : null,
+        verified_at: verified ? now : null,
+        ...(verified ? { verification_rejections: 0, verification_locked_until: null } : {}),
       })
       .eq("account_id", existing.account_id)
       .select()
       .single(),
   );
-  
+  if (verified) {
+    check(
+      await supabase
+        .from("verification_requests")
+        .update({ status: "Approved", reviewed_at: now, reviewed_by: req.account.account_id, delete_after: addDays(KEEP_DAYS) })
+        .eq("account_id", existing.account_id)
+        .eq("status", "Pending Review")
+        .select("verification_id"),
+    );
+  }
+
 // New verification status: applies on their next request
   invalidateAccount(existing.account_id); 
 
