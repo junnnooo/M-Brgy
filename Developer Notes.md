@@ -1,11 +1,155 @@
 # kaBRGY
 ## Be Heared, Be Transparent, Be Notified, Your Barangay Is Just One Click Away
-## Verion: 3.2.1
+## Verion: 3.2.4
 
 This is the Developer Notes Tab that shows the progress of the build and how it grows,
 as well as the remarks each developers had after their own update.
 
 This will serve as a guide for other developers!
+## Version: 3.2.4 (ACTIVITY LOG)
+Super Admins and the Owner can now see a record of everything that happens in the portal.
+
+    (+) Added the Activity log page under System in the sidebar
+        >   A Super Admin sees the lines of their own barangay. The Owner sees every barangay, with the barangay name on each line
+        >   Staff and residents cannot open it, and the sidebar button is hidden for them
+        >   Each line shows the time, who did it, their role, what they did, who or what it was done to, extra details and a coloured category tag
+        >   Lines are grouped by day (Today, Yesterday, then the date), newest first, 50 at a time with a Show older lines button
+        >   Category tabs to filter: Sign-in and Security, Accounts, Document requests, Concern reports, Announcements and Alerts, Settings and Cache
+        >   A search box for a name, an action, a reference or a detail
+        >   A Refresh button
+    (+) What it records (the whole record)
+        >   Sign-in and Security: staff sign-ins, password changes, staff changing their own details
+        >   Accounts: verify and revoke, warnings sent, lifted or deleted, deactivate, reactivate, appeals sent and denied, online verification approved or rejected, details change asked, approved or rejected, staff accounts created, staff permissions changed, passwords reset, accounts deleted, new resident sign-ups, verification photos sent
+        >   Document requests and Concern reports: sent by a resident, every status change, archive and restore, with the reference number
+        >   Announcements and Alerts: posted, archived, restored or deleted, and for an Emergency alert how many residents got the SMS
+        >   Settings and Cache: settings saved, Emergency SMS turned on or off, images deleted, deleted accounts removed
+    (+) Only actions that worked are recorded. A request that was refused or failed is not
+    (+) Passwords, temporary passwords and login tokens are never saved
+    (+) Names are saved as text, so a line still reads well after the account is deleted. Even a deleted announcement or alert keeps its title in the log
+    (+) Lines older than 30 days are deleted by the hourly clean-up
+    (+) Added server/utils/activity.js (one place that watches all routes, so no route file had to be edited), server/routes/activity.js (GET /api/activity)
+    (↑) Updated server/utils/cleanup.js
+    (~) If the log cannot be saved, the action still works. The error is only printed in the server console
+
+    (+) Added server/migrations/006_activity_logs.sql, run it in the Supabase SQL Editor before deploying
+    (↑) Updated server/index.js (the activity watcher goes before the other routers, and /api/activity is added)
+    (~) Updated client/app/index.html, app.js and style.css
+    (~) Version tag is now ?v=3.2.4 on style.css, api.js and app.js
+
+    (*) Resident sign-ins are not logged because there would be too many. Failed sign-ins are not logged either
+    (*) The Activity Log starts empty and only records from the day you turn it on. Old actions are not in it
+    (*) Tested with a pretend database. Please try it with test accounts first
+
+## Version: 3.2.3 (UI/UX OVERHAUL UPDATE AGAIN: DETAILS PAGES, REPORT PHOTOS, TRACK STATUS, EMERGENCY SMS AND BARANGAY CACHE)
+Everything after 3.2.1-h (3.2.1-i to 3.2.1-u) is put together here.
+
+    REQUEST DETAILS AND REPORT DETAILS (staff)
+    (+) Added the Request Details and Report Details pages, with the same look as Resident Details
+        >   A round letter badge, the name, the reference number and the status at the top
+        >   Quick facts beside it: Resident, Service location (or Reported location), Appointment and Submitted
+        >   Quick actions with one button for the next step, plus a Reject button
+        >   Requests go Pending, Approved, Ready for Pickup, Completed. Reports go Submitted, Received, In Progress, Resolved
+        >   Finished items show a message, and archived items show a Restore button
+        >   Details and Actions tabs. Details has separate boxes for the information, the resident and the location. Actions has the status dropdown and the Archive or Restore button
+        >   Shows the reason when a request is Rejected
+        >   The Back button returns to the page you came from and says "Back to Dashboard" when you came from the Overview
+        >   The sidebar keeps Document requests or Concern reports highlighted on a details page
+    (+) Rows in Recent document requests, Recent concern reports, Document requests and Concern reports are clickable and open the details
+        >   The checkbox, the quick button and Archive selected still work on their own
+
+    SIMPLER LISTS AND ARROWS
+    (↑) Document requests list shows only the reference and resident, document, appointment and status
+    (↑) Concern reports list shows only the reference and resident, category, date submitted and status, and how many photos are attached
+    (+) One quick button at the end of each row for the next step, like Approve or Mark received. It works on its own and does not open the row
+    (+) A plain right arrow at the very end of clickable rows (Resident Accounts, Document requests and Concern reports), with no circle and no animation
+        >   It sits in the same last spot as the buttons so every row stays as one row
+
+    REQUIRED PHOTOS FOR CONCERN REPORTS
+    (+) Residents must add 1 to 3 photos when they report a concern
+        >   Add photo picks pictures and the little x removes one. Submit stays off until there is at least one
+        >   JPG, PNG or WEBP only, up to 5 MB each, big photos are shrunk before sending
+    (+) Photos are private, like the ID photos
+        >   They go to Cloudinary as private pictures inside the resident's own folder
+        >   Only the resident who sent them and staff with the Reports section in the same barangay can see them
+        >   The browser never gets a public link
+    (+) The server refuses a report with no photo, more than 3, repeated ones, ones that were not uploaded or ones that belong to someone else
+    (+) Staff see the photos in Report Details, and clicking one opens it bigger. Old reports say "No photos attached to this report."
+    (+) Photos that were uploaded but never sent with a report are deleted after 24 hours by the hourly clean-up
+    (+) Added server/migrations/004_report_photos.sql which adds the images column to reports
+    (~) Added routes to server/routes/uploads.js and reports.js, and server/utils/cloudinary.js and cleanup.js
+
+    TRACK STATUS
+    (+) Track status shows a "Photos you sent" area for a concern report, and clicking one opens it bigger. Only the resident who sent them can see them
+    (↑) PC only: Track status is now two columns
+        >   Left: the search box, My document requests and My concern reports
+        >   Right: a big details panel, with a friendly message when nothing is picked yet
+        >   The item you opened is marked with a yellow edge in the list
+    (↑) PC only: the whole page fits the screen height, so there is no page scrolling
+        >   Only the two lists scroll inside their own boxes, even with 40 or more items
+        >   Smaller title, the long description is hidden, the reference box is one row, and each list heading shares a row with its Status dropdown
+        >   Screens shorter than 700px tall keep the old layout so nothing gets squeezed
+    (~) Phone and tablet layouts did not change, except for the new photo area on phones
+
+    EMERGENCY SMS (TextBee)
+    (+) Posting an Emergency alert can also send a text message to the residents, through TextBee (a free SMS service that sends through our own Android phone)
+        >   Only verified, active residents of the same barangay with a valid mobile number get the text. Staff and other barangays do not
+        >   Turns 09171234567, 9171234567, 639171234567 and +639171234567 into +639171234567, other numbers are skipped, and the same number used by many accounts gets one text
+        >   The text is 160 characters or less, like "Barangay EMERGENCY: title. Open kaBRGY for details."
+        >   Sends at most 40 texts per alert (SMS_MAX_PER_ALERT in the environment can change it) because the free TextBee plan allows 50 a day
+        >   If TextBee fails, the alert is still posted in the app and nothing else is affected
+    (+) Added server/utils/sms.js
+    (+) Added the "Emergency SMS" switch in Barangay Settings (Super Admin only, off by default)
+        >   Shows a note if the database or the TextBee key is not ready
+    (+) Added GET and PATCH /api/barangays/:id/sms
+    (+) Added server/migrations/005_sms_alerts.sql which adds barangays.sms_alerts
+    (+) After posting an Emergency alert, the message at the bottom says how many residents got the SMS or that it could not be sent
+    (↑) Updated server/routes/alerts.js
+    (↑) Notices at the bottom now stay 5 seconds when they are long, and an old notice can no longer hide a new one
+
+    BARANGAY CACHE (Clear Cache)
+    (+) The Clear Cache button in Barangay Settings opens a new page, "Barangay Cache" (Super Admin only), in the style of Track status
+        >   List on the left, details on the right. On phones the list is full width and tapping a photo shows it big
+        >   Two tabs: Image Cache and Deleted Accounts, each with how many there are
+        >   Image Cache shows every saved verification photo of this barangay with a small picture, the owner, which photo it is, the date and the request status
+        >   Deleted Accounts shows the deleted accounts of this barangay with the name, Resident or Staff and the date deleted
+        >   Tick the boxes to pick one by one, or Select all in the tab. The picks stay when you switch tabs
+        >   A counter shows how many are selected and that they will be deleted for good, with how many images and accounts
+        >   Delete selected deletes only the picked ones. Delete all caches deletes every image and every deleted account of this barangay
+        >   You see what will be deleted and must type the barangay name to confirm
+    (+) Deleted accounts can now be removed from the database for good
+        >   "Delete account" only hides the account, the row stayed in the database. This takes the row out, with the closed login
+        >   Only accounts already deleted and only in your own barangay. Active accounts are never touched
+        >   Their document requests are removed with them (database rule). Their concern reports stay, without a name
+        >   Their verification photos, warnings, appeals, update requests and notifications are removed first
+        >   The name of a removed staff is taken off the records they reviewed, the records stay
+        >   An account that cannot be removed (for example the photos could not be deleted) is kept and counted, then run it again
+    (+) Deleting a photo of a request that was waiting for review sends it to Needs Resubmission (not a rejection), its other photos are deleted too and the resident gets a notification
+    (+) Deleting a photo of a finished request only removes that photo. When none are left it is marked as photos deleted
+    (+) Added GET /api/barangays/:id/cache/images, GET /api/barangays/:id/cache/image, POST /api/barangays/:id/cache/delete-images, GET /api/barangays/:id/deleted-accounts, GET /api/barangays/:id/cleanup and POST /api/barangays/:id/purge-deleted
+    (+) Added listBarangayVerificationPhotos() in server/utils/cloudinary.js
+    (↑) Updated server/routes/barangays.js
+    (~) Only this barangay: every photo must be inside this barangay's own Cloudinary folder, paths with .. are refused, and the server checks the barangay twice
+        >   Checked with two barangays. Removing accounts and clearing photos in one left the other one's accounts, requests, notifications, verification rows and photos untouched
+    (~) If the image service is down, the Image Cache tab says so and the Deleted Accounts tab still works
+    (-) Removed the old Clear Cache checkbox box from Barangay Settings, it is now a short note with the Clear Cache button
+
+    FIXES
+    (~) Fixed residents not being able to open Report a concern (it broke in 3.2.1-i)
+        >   Two functions had the same name, openReport. The staff one replaced the resident one
+        >   Renamed the staff ones to openReportDetail and openRequestDetail
+    (~) Updated client/app/index.html, app.js, api.js and style.css
+    (~) Version tag is now ?v=3.2.3 on style.css, api.js and app.js
+
+    (*) Everything here was tested with pretend services (database, Cloudinary and TextBee). Please try it with test accounts, test photos and your own phone first
+    (*) Photos of a concern report are kept as long as the report exists. There is no auto delete yet
+    (*) Deleting in Barangay Cache is permanent. There is no undo
+    (*) The Image Cache list shows up to 300 images (newest first) and up to 500 accounts are removed per click. The numbers in the tabs are the real totals
+    (*) Report photos and announcement photos are not part of Barangay Cache, only verification photos
+    (*) The free TextBee plan has 50 texts a day and 300 a month. The phone must be on, online and have load. TextBee only says it accepted the text, we cannot know if it was delivered
+
+## Version: 3.2.2
+Just Minor Fixes on a Bug on Report Consern In Resident Side
+
 ## Version: 3.2.1-h (UI/UX OVERHAUL UPDATE PART 8: CLICKABLE DASHBOARD ROWS)
 Click a row in the Overview boxes to open it, so the View button is not needed.
 

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=3.2.1-q" />
+  <link rel="stylesheet" href="style.css?v=3.2.4" />
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 </head>
 <body>
@@ -1625,8 +1625,11 @@
       
       <p v-if="can('settings')" class="nav-label">System</p>
 
-      <button v-if="can('settings')" :class="{active:adminPage==='settings'}" :aria-current="adminPage==='settings' ? 'page' : null" title="Barangay settings" @click="adminPage='settings'">⚙ 
+      <button v-if="can('settings')" :class="{active:adminPage==='settings' || adminPage==='cache'}" :aria-current="(adminPage==='settings' || adminPage==='cache') ? 'page' : null" title="Barangay settings" @click="adminPage='settings'">⚙ 
         <span>Barangay settings</span>
+      </button>
+      <button v-if="isSuper" :class="{active:adminPage==='activity'}" :aria-current="adminPage==='activity' ? 'page' : null" title="Activity log" @click="adminPage='activity'">≡
+        <span>Activity log</span>
       </button>
       
       <div class="sidebar-bottom">
@@ -2832,6 +2835,175 @@
       
       </section>
 
+      <section v-else-if="adminPage==='activity' && isSuper" class="panel admin-table-panel activity-page">
+        <div class="panel-heading">
+          <h3>Activity log</h3>
+          <span class="muted">{{isOwner ? 'Every barangay' : settings.name}} · kept for {{activity.keepDays}} days</span>
+        </div>
+
+        <div class="admin-toolbar">
+          <div class="view-tabs" role="tablist" aria-label="Filter by category">
+            <button type="button" :class="['filter-chip',{selected:!activity.category}]" @click="activity.category=''">All</button>
+            <button v-for="c in activity.categories" :key="c" type="button" :class="['filter-chip',{selected:activity.category===c}]" @click="activity.category=c">{{c}}</button>
+          </div>
+          <input v-model="activity.search" type="search" class="admin-search" placeholder="Search a name, action or reference" aria-label="Search the activity log" autocomplete="off" />
+        </div>
+
+        <p v-if="activity.error" class="auth-error" role="alert">{{activity.error}}</p>
+
+        <div class="table-wrap">
+          <table class="activity-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Account</th>
+                <th>Role</th>
+                <th>Action</th>
+                <th>Category</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="l in activity.logs" :key="l.id">
+                <td data-label="Date">
+                  {{activityDay(l.at)}}
+                  <small>{{activityTime(l.at)}}</small>
+                </td>
+                <td data-label="Account"><b>{{l.actor || 'Unknown'}}</b><small v-if="l.barangay">{{l.barangay}}</small></td>
+                <td data-label="Role">{{l.role || '—'}}</td>
+                <td data-label="Action">
+                  {{l.action}}<template v-if="l.target"> · <b>{{l.target}}</b></template>
+                  <small v-if="l.details">{{l.details}}</small>
+                </td>
+                <td data-label="Category">{{l.category}}</td>
+              </tr>
+              <tr v-if="!activity.logs.length">
+                <td colspan="5" class="empty-cell">
+                  {{activity.loading ? 'Loading…' : (activity.category || activity.search.trim()) ? 'No lines match this filter.' : 'Nothing has been recorded yet. Actions will show here as they happen.'}}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <button v-if="activity.more" type="button" class="see-toggle" :disabled="activity.loading" @click="loadActivity(false)">{{activity.loading ? 'Loading…' : 'Show older lines'}}</button>
+        <p class="table-note">Showing {{activity.logs.length}} line{{activity.logs.length===1 ? '' : 's'}}{{activity.more ? ', newest first' : ''}}.</p>
+      </section>
+
+      <section v-else-if="adminPage==='cache' && isSuper" class="cache-page">
+
+        <div class="panel cache-left">
+          <button type="button" class="btn btn-ghost cache-back" @click="adminPage='settings'">← Back to settings</button>
+          <h3>Saved items</h3>
+          <p class="muted">Only the saved items of {{settings.name}}. Items you delete here are removed for good.</p>
+
+          <div class="obj-tabs" role="tablist" aria-label="Cache">
+            <button type="button" role="tab" :aria-selected="cache.tab==='images'" :class="{active:cache.tab==='images'}" @click="cacheTab('images')">Image Cache ({{cache.imageTotal}})</button>
+            <button type="button" role="tab" :aria-selected="cache.tab==='accounts'" :class="{active:cache.tab==='accounts'}" @click="cacheTab('accounts')">Deleted Accounts ({{cache.accounts.length}})</button>
+          </div>
+
+          <div class="cache-bar">
+            <label class="cache-selectall">
+              <input type="checkbox" :checked="cacheTabAllSelected" :disabled="!(cache.tab==='images' ? cache.images.length : cache.accounts.length)" @change="cacheToggleAll" />
+              <span>Select all</span>
+            </label>
+            <span class="cache-count" :class="{on:cacheSelCount}" aria-live="polite">{{cacheSelCount}} selected<template v-if="cacheSelCount"> · will be deleted for good</template></span>
+          </div>
+          <p v-if="cacheSelCount && (cache.selImages.length!==cacheSelCount)" class="cache-split">{{cache.selImages.length}} image{{cache.selImages.length===1?'':'s'}} and {{cache.selAccounts.length}} account{{cache.selAccounts.length===1?'':'s'}}</p>
+
+          <div class="cache-list" role="list">
+            <p v-if="cache.loading" class="empty-state">Loading…</p>
+
+            <template v-else-if="cache.tab==='images'">
+              <p v-if="cache.imageError" class="auth-error" role="alert">{{cache.imageError}}</p>
+              <p v-else-if="!cache.images.length" class="empty-state">No saved images. Nothing to clear here.</p>
+              <div v-for="i in cache.images" :key="i.pid" class="record-row cache-row" :class="{'is-open': cache.focus && cache.focus.id===i.pid, 'is-picked': cache.selImages.includes(i.pid)}" role="listitem">
+                <input type="checkbox" :checked="cache.selImages.includes(i.pid)" @change="cacheToggle('image', i.pid)" :aria-label="'Select photo of '+i.owner" />
+                <div class="cache-thumb" tabindex="0" role="button" :aria-label="'View photo of '+i.owner" @click="cacheFocus('image', i)" @keydown.enter.self="cacheFocus('image', i)">
+                  <img v-if="cache.thumbs[i.pid] && cache.thumbs[i.pid]!=='error'" :src="cache.thumbs[i.pid]" :alt="cacheSlot(i.slot)" />
+                  <span v-else>{{cache.thumbs[i.pid]==='error' ? '—' : '…'}}</span>
+                </div>
+                <div class="cache-info" @click="cacheFocus('image', i)">
+                  <b>{{i.owner}}</b>
+                  <small>{{cacheSlot(i.slot)}} · {{formatDate(i.created)}}</small>
+                </div>
+                <span class="status-pill" :class="cacheStatusClass(i.status)">{{i.status}}</span>
+              </div>
+            </template>
+
+            <template v-else>
+              <p v-if="cache.accountError" class="auth-error" role="alert">{{cache.accountError}}</p>
+              <p v-else-if="!cache.accounts.length" class="empty-state">No deleted accounts. Nothing to clear here.</p>
+              <div v-for="x in cache.accounts" :key="x.id" class="record-row cache-row" :class="{'is-open': cache.focus && cache.focus.id===x.id, 'is-picked': cache.selAccounts.includes(x.id)}" role="listitem">
+                <input type="checkbox" :checked="cache.selAccounts.includes(x.id)" @change="cacheToggle('account', x.id)" :aria-label="'Select '+x.name" />
+                <div class="cache-info" tabindex="0" role="button" @click="cacheFocus('account', x)" @keydown.enter.self="cacheFocus('account', x)">
+                  <b>{{x.name}}</b>
+                  <small>{{x.kind}} · deleted {{formatDate(x.deleted)}}</small>
+                </div>
+                <span class="status-pill status-rejected">Deleted</span>
+              </div>
+            </template>
+          </div>
+
+          <div v-if="!cache.confirmOpen" class="cache-actions">
+            <button type="button" class="btn btn-danger-outline" :disabled="!cacheSelCount" @click="cacheOpenConfirm('selected')">Delete selected ({{cacheSelCount}})</button>
+            <button type="button" class="btn btn-danger-outline" :disabled="!cache.imageTotal && !cache.accounts.length" @click="cacheOpenConfirm('all')">Delete all caches</button>
+          </div>
+          <form v-else class="cache-form" @submit.prevent="cacheDelete">
+            <p class="clean-summary" role="alert">You are about to delete <b>{{cacheSummary}}</b> for good. This cannot be undone.</p>
+            <label for="cacheConfirm">Type the barangay name to confirm: <b>{{ settings.name }}</b></label>
+            <input id="cacheConfirm" v-model="cache.confirm" autocomplete="off" />
+            <div v-if="cache.confirmError" class="auth-error" role="alert">{{ cache.confirmError }}</div>
+            <div class="upd-actions">
+              <button type="submit" class="btn btn-danger-outline" :disabled="cache.busy || !cache.confirm.trim()">{{cache.busy ? 'Deleting…' : 'Delete for good'}}</button>
+              <button type="button" class="btn btn-ghost" :disabled="cache.busy" @click="cacheCancelConfirm">Cancel</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel cache-preview">
+          <template v-if="cache.focus && cache.focus.kind==='image' && cache.images.find(i=>i.pid===cache.focus.id)">
+            <template v-for="i in [cache.images.find(i=>i.pid===cache.focus.id)]" :key="i.pid">
+              <small class="muted">Image details</small>
+              <h3>{{cacheSlot(i.slot)}}</h3>
+              <div class="cache-bigphoto">
+                <img v-if="cache.thumbs[i.pid] && cache.thumbs[i.pid]!=='error'" :src="cache.thumbs[i.pid]" :alt="cacheSlot(i.slot)" @click="zoomPhoto=cache.thumbs[i.pid]" />
+                <p v-else class="muted">{{cache.thumbs[i.pid]==='error' ? 'This photo could not be loaded.' : 'Loading…'}}</p>
+              </div>
+              <dl class="cache-facts">
+                <div><dt>Owner</dt><dd>{{i.owner}}</dd></div>
+                <div><dt>Saved</dt><dd>{{formatDate(i.created)}}</dd></div>
+                <div><dt>Request</dt><dd><span class="status-pill" :class="cacheStatusClass(i.status)">{{i.status}}</span></dd></div>
+              </dl>
+              <p v-if="i.status==='Pending Review'" class="form-note" role="note">This request is waiting for review. Deleting its photo sends the request back to the resident to upload again. It does not count as a rejection.</p>
+              <button type="button" class="btn" :class="cache.selImages.includes(i.pid) ? 'btn-ghost' : 'btn-danger-outline'" @click="cacheToggle('image', i.pid)">{{cache.selImages.includes(i.pid) ? 'Unselect this image' : 'Select this image'}}</button>
+            </template>
+          </template>
+          <template v-else-if="cache.focus && cache.focus.kind==='account' && cache.accounts.find(x=>x.id===cache.focus.id)">
+            <template v-for="x in [cache.accounts.find(x=>x.id===cache.focus.id)]" :key="x.id">
+              <small class="muted">Deleted account</small>
+              <h3>{{x.name}}</h3>
+              <dl class="cache-facts">
+                <div><dt>Type</dt><dd>{{x.kind}}</dd></div>
+                <div><dt>Deleted</dt><dd>{{formatDate(x.deleted)}}</dd></div>
+              </dl>
+              <p class="form-note" role="note">Removing it takes the row out of the database, with the login. Their document requests go with it. Their concern reports stay, without a name.</p>
+              <button type="button" class="btn" :class="cache.selAccounts.includes(x.id) ? 'btn-ghost' : 'btn-danger-outline'" @click="cacheToggle('account', x.id)">{{cache.selAccounts.includes(x.id) ? 'Unselect this account' : 'Select this account'}}</button>
+            </template>
+          </template>
+          <div v-else class="cache-empty">
+            <div class="track-placeholder-icon">⌕</div>
+            <h3>Nothing selected yet</h3>
+            <p>Pick an image or a deleted account on the left to see its details here. Tick the boxes to choose what to delete.</p>
+          </div>
+        </div>
+
+        <div v-if="zoomPhoto" class="photo-zoom" role="dialog" aria-label="Photo" @click="zoomPhoto=null">
+          <img :src="zoomPhoto" alt="Saved photo" />
+          <small>Tap anywhere to close</small>
+        </div>
+
+      </section>
+
       <section v-else-if="adminPage==='settings'" class="panel settings-panel">
         <div class="panel-heading">
           <h3>Barangay settings</h3>
@@ -2857,19 +3029,22 @@
         
         </form>
 
+        <div v-if="isSuper" class="sms-card">
+          <h4>Emergency SMS <small class="muted">(optional)</small></h4>
+          <p>When this is on, posting an Emergency alert also sends a short text to the verified residents of this barangay who have a mobile number. It is sent through TextBee using the barangay's own Android phone, so that phone needs signal, load and the TextBee app open. The alert is always posted in the app, even if the text fails.</p>
+          <label class="sms-switch">
+            <input type="checkbox" :checked="smsBox.enabled" :disabled="smsBox.busy || !smsBox.loaded || !smsBox.ready" @change="toggleSms" />
+            <span>Send SMS for Emergency alerts</span>
+          </label>
+          <p v-if="smsBox.loaded && !smsBox.ready" class="form-note" role="note">The database is not ready yet. Run 005_sms_alerts.sql in Supabase first.</p>
+          <p v-else-if="smsBox.loaded && !smsBox.configured" class="form-note" role="note">The server has no TextBee key yet (TEXTBEE_API_KEY), so nothing will be sent.</p>
+          <small class="muted">Sends up to {{smsBox.max}} texts per alert, to protect the free plan limit.</small>
+        </div>
+
         <div v-if="isSuper" class="cache-card">
           <h4>Clear Cache <small class="muted">(for testing only)</small></h4>
-          <p>Deletes every verification photo of this barangay from the image storage. Requests still waiting for review must be sent again by the residents. This does not count as a rejection. Other photos (announcements, reports) are not touched.</p>
-          <button v-if="!cacheBox.open" type="button" class="btn btn-danger-outline" @click="cacheBox.open=true">Clear verification photos…</button>
-          <form v-else class="cache-form" @submit.prevent="clearCache">
-            <label for="cacheConfirm">Type the barangay name to confirm: <b>{{ settings.name }}</b></label>
-            <input id="cacheConfirm" v-model="cacheBox.confirm" autocomplete="off" />
-            <div v-if="cacheBox.error" class="auth-error" role="alert">{{ cacheBox.error }}</div>
-            <div class="upd-actions">
-              <button type="submit" class="btn btn-danger-outline" :disabled="cacheBox.busy || !cacheBox.confirm.trim()">Delete the photos</button>
-              <button type="button" class="btn btn-ghost" :disabled="cacheBox.busy" @click="cacheBox={open:false,confirm:'',busy:false,error:''}">Cancel</button>
-            </div>
-          </form>
+          <p>Opens the Barangay Cache page. There you can see every saved verification image and every deleted account of this barangay, pick the ones to delete, or delete everything. This cannot be undone.</p>
+          <button type="button" class="btn btn-danger-outline" @click="adminPage='cache'">Clear Cache</button>
         </div>
 
       </section>
@@ -3170,8 +3345,8 @@
 
 </div>
 
-<script src="api.js?v=3.2.1-q"></script>
-<script src="app.js?v=3.2.1-q"></script>
+<script src="api.js?v=3.2.4"></script>
+<script src="app.js?v=3.2.4"></script>
 
 </body>
 </html>

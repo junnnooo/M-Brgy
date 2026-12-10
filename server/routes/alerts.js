@@ -2,6 +2,7 @@ import { Router } from "express";
 import { supabase } from "../utils/supabase.js";
 import { check, httpError, numericId, toDay, canTouchBarangay, scopeToBarangay } from "../utils/helpers.js";
 import { requireAuth, requireSection, requireStaff } from "../middleware/auth.js";
+import { smsEmergency } from "../utils/sms.js";
 
 const router = Router();
 
@@ -54,7 +55,9 @@ router.post("/", requireAuth, requireStaff, requireSection("announcements"), asy
       .select()
       .single(),
   );
-  res.status(201).json(toAlert(created));
+  // Emergency SMS (only if the barangay turned it on). Never blocks or breaks the alert.
+  const sms = await smsEmergency(supabase, req.account.brgy_id, created.title);
+  res.status(201).json({ ...toAlert(created), sms });
 });
 
 // Staff: take an alert off the public board (or put it back). Needs alerts.archived_at.

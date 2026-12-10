@@ -5382,6 +5382,12 @@ tr.row-selected {
 .cache-card h4 { margin: 0 0 .4rem; }
 .cache-form { display: flex; flex-direction: column; gap: .5rem; }
 
+/* 3.2.1-r: Emergency SMS switch (Barangay settings) */
+.sms-card { margin-top: 1.5rem; padding: 1rem; border: 1px solid var(--line); background: var(--white); border-radius: 8px; max-width: 36rem; }
+.sms-card h4 { margin: 0 0 .4rem; }
+.sms-switch { display: flex; align-items: center; gap: .6rem; margin: .6rem 0; font-weight: 700; cursor: pointer; }
+.sms-switch input { width: 1.2rem; height: 1.2rem; margin: 0; }
+
 /* ===== 3.1.2-i: unified verify banner, read-only My account, Get verified page ===== */
 .verify-banner {
   display: block;
@@ -5902,4 +5908,59 @@ tr.row-link:focus-visible {
   .track-page .below-panel .record-row b {
     font-size: 0.98rem;
   }
+}
+
+/* 3.2.1-u: Barangay Cache page (same look as Track status: list on the left, details on the right) */
+.clean-summary { margin: 0; }
+.cache-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.cache-left h3, .cache-preview h3 { margin: 0 0 4px; }
+.cache-back { padding: 4px 10px; margin-bottom: 8px; }
+.cache-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; margin: 12px 0 6px; }
+.cache-selectall { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; cursor: pointer; }
+.cache-selectall input, .cache-row > input { width: 1.15rem; height: 1.15rem; margin: 0; flex: none; }
+.cache-count { color: var(--muted); font-weight: 700; font-size: .9rem; }
+.cache-count.on { color: #b91c1c; }
+.cache-split { margin: 0 0 6px; font-size: .85rem; color: var(--muted); }
+.cache-list { max-height: 420px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin: 0 -6px; padding: 0 6px; }
+.cache-row { display: flex; align-items: center; gap: 10px; padding-top: 8px; padding-bottom: 8px; border-left: 3px solid transparent; }
+.cache-row.is-open { border-left-color: var(--sign); background: #fffaf0; }
+.cache-row.is-picked { background: #fef2f2; }
+.cache-row.is-open.is-picked { background: #fff4e6; }
+.cache-thumb { flex: none; width: 52px; height: 52px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: #eef2f8; color: var(--muted); cursor: pointer; }
+.cache-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.cache-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; cursor: pointer; }
+.cache-info b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cache-info small { color: var(--muted); }
+.cache-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.cache-preview { display: none; }
+.cache-bigphoto { margin: 12px 0; border: 1px solid var(--line); border-radius: 8px; background: #eef2f8; display: grid; place-items: center; min-height: 160px; overflow: hidden; }
+.cache-bigphoto img { max-width: 100%; max-height: 380px; object-fit: contain; cursor: zoom-in; }
+.cache-facts { margin: 0 0 12px; display: grid; gap: 6px; }
+.cache-facts div { display: grid; grid-template-columns: 6rem 1fr; gap: 8px; align-items: center; }
+.cache-facts dt { color: var(--muted); font-weight: 700; }
+.cache-facts dd { margin: 0; }
+.cache-empty { min-height: 320px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; color: var(--muted); }
+.cache-empty h3 { color: var(--ink); }
+.cache-empty p { max-width: 340px; margin: 0; }
+.cache-empty .track-placeholder-icon { display: grid; place-items: center; width: 72px; height: 72px; background: var(--white); border: 1px solid var(--line); border-radius: 50%; font-size: 2rem; color: var(--ink); }
+@media (min-width: 1100px) {
+  .cache-page { grid-template-columns: 520px minmax(0, 1fr); gap: 32px; }
+  .cache-list { max-height: 460px; }
+  .cache-preview { display: block; position: sticky; top: 16px; min-height: 520px; padding: 28px 32px; }
+}
+
+/* 3.2.4: Activity Log (same table look as Resident Accounts) */
+.activity-table td:first-child { white-space: nowrap; }
+.activity-table td:nth-child(2) b { display: block; }
+.activity-table td:nth-child(4) { min-width: 16rem; overflow-wrap: anywhere; }
+.activity-table td:nth-child(5) { color: var(--muted); }
+.activity-page .see-toggle { margin-top: 12px; }
+@media (max-width: 760px) {
+  .activity-table thead { display: none; }
+  .activity-table, .activity-table tbody, .activity-table tr, .activity-table td { display: block; width: 100%; }
+  .activity-table tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .activity-table td { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 8px; padding: 3px 0; border: 0; white-space: normal !important; min-width: 0 !important; }
+  .activity-table td::before { content: attr(data-label); color: var(--muted); font-size: .85rem; font-weight: 700; }
+  .activity-table td.empty-cell { display: block; }
+  .activity-table td.empty-cell::before { content: none; }
 }

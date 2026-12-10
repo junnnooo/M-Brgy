@@ -86,6 +86,12 @@ async function listPrivatePhotos(prefix, maxPages) {
   return out;
 }
 
+// Every verification photo of ONE barangay (Barangay Cache page): [{ public_id, created_at }]
+export function listBarangayVerificationPhotos(brgyId, maxPages = 10) {
+  if (!/^\d{10}$/.test(String(brgyId))) throw new Error("Invalid barangay id.");
+  return listPrivatePhotos(`${VERIFICATION_ROOT}/${brgyId}/`, maxPages);
+}
+
 // Deletes photos by public_id (100 at a time). Returns how many were removed.
 export async function deletePhotosById(ids) {
   let removed = 0;

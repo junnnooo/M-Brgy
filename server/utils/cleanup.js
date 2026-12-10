@@ -1,9 +1,13 @@
 import { supabase } from "./supabase.js";
 import { check } from "./helpers.js";
+import { purgeOldActivity } from "./activity.js";
 import { deletePhotosById, deleteVerificationImages, listReportPhotos, listVerificationPhotos } from "./cloudinary.js";
 
+// Clean-up of verification photos. Runs on its own every hour (see startCleanup).
 const ORPHAN_HOURS = 24; // a photo nobody points to is removed after this long
 
+// 1) Photos of requests that were approved or rejected more than 3 days ago (delete_after has passed).
+//    A row whose photos can't be deleted (Cloudinary down) stays and is tried again next hour.
 export async function sweepVerificationPhotos() {
   const rows = check(
     await supabase
@@ -35,6 +39,7 @@ export async function sweepVerificationPhotos() {
   return { deleted, failed };
 }
 
+// 2) Photos that were uploaded but never sent with a request (the resident closed the page), older than 24 hours.
 export async function sweepOrphanPhotos() {
   const photos = await listVerificationPhotos();
   const limit = Date.now() - ORPHAN_HOURS * 3_600_000;
@@ -47,6 +52,7 @@ export async function sweepOrphanPhotos() {
   return { removed: orphans.length ? await deletePhotosById(orphans) : 0 };
 }
 
+// 3) Same for concern report photos: uploaded but never attached to a report, older than 24 hours.
 export async function sweepOrphanReportPhotos() {
   const photos = await listReportPhotos();
   const limit = Date.now() - ORPHAN_HOURS * 3_600_000;
@@ -63,10 +69,12 @@ export async function runCleanup() {
   const a = await sweepVerificationPhotos().catch((e) => (console.error("Clean-up:", e.message), null));
   const b = await sweepOrphanPhotos().catch((e) => (console.error("Clean-up:", e.message), null));
   const c = await sweepOrphanReportPhotos().catch((e) => (console.error("Clean-up:", e.message), null));
-  if ((a && (a.deleted || a.failed)) || (b && b.removed) || (c && c.removedReportPhotos)) console.log("Clean-up:", { ...a, ...b, ...c });
-  return { ...a, ...b, ...c };
+  const d = await purgeOldActivity().catch((e) => (console.error("Clean-up:", e.message), null)); // Activity Log: older than 30 days
+  if ((d && d.removedLogs) || (a && (a.deleted || a.failed)) || (b && b.removed) || (c && c.removedReportPhotos)) console.log("Clean-up:", { ...a, ...b, ...c, ...d });
+  return { ...a, ...b, ...c, ...d };
 }
 
+// First run 1 minute after the server starts, then every hour.
 export function startCleanup() {
   setTimeout(() => {
     runCleanup();

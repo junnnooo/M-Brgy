@@ -16,6 +16,8 @@ import superRouter from "./routes/super.js";
 import uploadsRouter from "./routes/uploads.js";
 import verificationRouter from "./routes/verification.js";
 import accountUpdatesRouter from "./routes/accountUpdates.js";
+import activityRouter from "./routes/activity.js";
+import { activityLogger } from "./utils/activity.js";
 import { startCleanup } from "./utils/cleanup.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,6 +39,9 @@ app.get("/api/health", async (req, res) => {
   });
 });
 
+// Activity Log: must come BEFORE the routers below, it watches every action that changes something
+app.use("/api", activityLogger);
+
 app.use("/api/auth", authRouter);
 app.use("/api/locations", locationsRouter);
 app.use("/api/services", servicesRouter);
@@ -51,6 +56,7 @@ app.use("/api/super", superRouter);
 app.use('/api/uploads', uploadsRouter);
 app.use("/api/verification", verificationRouter);
 app.use("/api/account-updates", accountUpdatesRouter);
+app.use("/api/activity", activityRouter);
 
 app.use(express.static(path.join(__dirname, "../client")));
 

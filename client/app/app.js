@@ -118,7 +118,7 @@ const SECTION_INFO = [
   { key: "settings", label: "Barangay settings", desc: "Open the Barangay settings page. Only the Owner can save changes." },
 ];
 // which admin page needs which section
-const PAGE_SECTION = { request: "requests", report: "reports", verifications: "residents", resident: "residents", review: "residents", documents: "requests", reports: "reports", posts: "announcements", settings: "settings" };
+const PAGE_SECTION = { request: "requests", report: "reports", verifications: "residents", resident: "residents", review: "residents", documents: "requests", reports: "reports", posts: "announcements", settings: "settings", cache: "settings" };
 const SIDEBAR_KEY = "kabrgy_sidebar_collapsed";
 const SIDEBAR_UNPIN_MS = 2500; // after un-pinning, the panel stays open this long, then retracts
 const SIDEBAR_LEAVE_MS = 700; // after the pointer/focus leaves an unpinned panel
@@ -184,8 +184,11 @@ createApp({
       // Account update requests waiting for staff (and the one being rejected)
       updRequests: [],
       updReject: null,
-      // Clear Cache (Barangay settings, Super Admin, testing only)
-      cacheBox: { open: false, confirm: "", busy: false, error: "" },
+      // Activity Log (Super Admin and Owner)
+      activity: { logs: [], more: false, loading: false, error: "", category: "", search: "", categories: [], keepDays: 30 },
+      // Barangay Cache page (Super Admin, testing only)
+      cache: { tab: "images", images: [], imageTotal: 0, accounts: [], loading: false, imageError: "", accountError: "", selImages: [], selAccounts: [], focus: null, thumbs: {}, confirmOpen: false, confirm: "", busy: false, confirmError: "", mode: "selected" },
+      smsBox: { loaded: false, enabled: false, ready: true, configured: true, max: 40, busy: false },
       settings: defaultSettings(),
 
       // Data Lists: loaded from the API on boot or when the barangay changes
@@ -317,6 +320,7 @@ createApp({
       modalRef: "",
       modalNext: "home",
       toast: "",
+      smsNote: null,
       showPostForm: false,
     };
   },
@@ -483,6 +487,27 @@ createApp({
     adminAnnouncements() {
       const list = this.annView === "archived" ? this.archivedAnnouncements : this.announcements;
       return list.filter((a) => this.annTypeFilter === "All" || a.type === this.annTypeFilter);
+    },
+    cacheSelCount() {
+      return this.cache.selImages.length + this.cache.selAccounts.length;
+    },
+    cacheTabAllSelected() {
+      const c = this.cache;
+      const list = c.tab === "images" ? c.images : c.accounts;
+      const sel = c.tab === "images" ? c.selImages : c.selAccounts;
+      return list.length > 0 && sel.length === list.length;
+    },
+    cacheSummary() {
+      const c = this.cache;
+      const parts = [];
+      if (c.mode === "all") {
+        if (c.imageTotal) parts.push(`all ${c.imageTotal} image${c.imageTotal === 1 ? "" : "s"}`);
+        if (c.accounts.length) parts.push(`all ${c.accounts.length} deleted account${c.accounts.length === 1 ? "" : "s"}`);
+      } else {
+        if (c.selImages.length) parts.push(`${c.selImages.length} image${c.selImages.length === 1 ? "" : "s"}`);
+        if (c.selAccounts.length) parts.push(`${c.selAccounts.length} deleted account${c.selAccounts.length === 1 ? "" : "s"}`);
+      }
+      return parts.join(" and ") || "nothing";
     },
     emergencyCount() {
       return this.announcements.filter((a) => a.type === "Emergency").length;
@@ -691,6 +716,8 @@ createApp({
         reports: "Concern Reports",
         posts: "Announcements & Alerts",
         settings: "Barangay Settings",
+        cache: "Barangay Cache",
+        activity: "Activity Log",
       }[this.adminPage];
     },
   },
@@ -725,6 +752,13 @@ createApp({
       this.docSelected = [];
       this.reportSelected = [];
       if (this.adminPage === "accounts") this.queueModLoad(0);
+      if (this.adminPage === "settings") this.loadSms();
+      if (this.adminPage === "activity") this.loadActivity(true);
+      if (this.adminPage === "cache") {
+        Object.assign(this.cache, { tab: "images", selImages: [], selAccounts: [] }); // a fresh start every time the page opens
+        this.loadCache();
+      }
+      else this.freeCache();
     },
     modTab() {
       this.modSearch = "";
@@ -733,6 +767,12 @@ createApp({
       this.queueModLoad(0);
     },
     modSearch() { this.queueModLoad(300); },
+    "activity.category"() { if (this.adminPage === "activity") this.loadActivity(true); },
+    "activity.search"() {
+      if (this.adminPage !== "activity") return;
+      clearTimeout(this.activityTimer);
+      this.activityTimer = setTimeout(() => this.loadActivity(true), 300);
+    },
     notifications(list) {
       // Only residents get the bell. Logged out: forget everything so the next login starts fresh.
       if (this.role !== "resident") {
@@ -919,8 +959,25 @@ createApp({
         ]);
         Object.assign(this, { posts, alerts, requests, reports });
         await this.refreshTracked();
+        await this.refreshServices();
       } catch (e) {
         /* the next poll will try again */
+      }
+    },
+    // Residents: quietly refresh the list of documents the chosen barangay offers (price, fee, on/off)
+    async refreshServices() {
+      const id = (this.documentForm && this.documentForm.brgy_id) || (this.me && this.me.brgy_id);
+      if (!id) return;
+      try {
+        const list = await api.get(`/services?brgy_id=${id}`);
+        if (JSON.stringify(list) !== JSON.stringify(this.services)) {
+          this.services = list;
+          const keep = new Set(list.map((x) => x.service_type_id));
+          const ids = this.documentForm.service_type_ids || [];
+          if (ids.some((i) => !keep.has(i))) this.documentForm.service_type_ids = ids.filter((i) => keep.has(i));
+        }
+      } catch (e) {
+        /* keep the old list, the next poll tries again */
       }
     },
     // Play a sound when a list gains an id we haven't seen. The first load after login only records ids.
@@ -1019,9 +1076,10 @@ createApp({
     },
     notify(msg) {
       this.toast = msg;
-      setTimeout(() => {
+      clearTimeout(this.toastTimer); // an older toast must not clear a newer one
+      this.toastTimer = setTimeout(() => {
         this.toast = "";
-      }, 2800);
+      }, msg.length > 40 ? 5000 : 2800); // longer notices (like the SMS result) stay a bit more
     },
 
     // Location Pickers:
@@ -1801,6 +1859,8 @@ createApp({
     },
     pageAllowed(page) {
       if (this.role !== "admin") return true;
+      if (page === "cache") return this.isSuper && this.can("settings");
+      if (page === "activity") return this.isSuper;
       const need = PAGE_SECTION[page];
       if (need) return this.can(need);
       if (page === "accounts" || page === "staff") return this.isSuper;
@@ -2648,7 +2708,9 @@ createApp({
       const f = this.postForm;
       try {
         if (f.type === "Emergency") {
-          this.alerts.unshift(await api.post("/alerts", { title: f.title, body: f.body }));
+          const { sms, ...alert } = await api.post("/alerts", { title: f.title, body: f.body });
+          this.alerts.unshift(alert);
+          this.smsNote = sms || null;
         } else {
           this.posts.unshift(
             await api.post("/announcements", { title: f.title, type: f.type, body: f.body, date: f.date }),
@@ -2656,7 +2718,7 @@ createApp({
         }
         this.postForm = blankPost();
         this.showPostForm = false;
-        this.notify("Announcement published");
+        this.notify("Announcement published" + this.smsSummary());
       } catch (e) {
         this.notify(e.message);
       }
@@ -2679,20 +2741,197 @@ createApp({
         this.deletingId = "";
       }
     },
-    async clearCache() {
-      const c = this.cacheBox;
+    // Activity Log: 50 lines at a time, newest first
+    async loadActivity(reset) {
+      if (!this.isSuper) return;
+      const act = this.activity;
+      const seq = (this.activitySeq = (this.activitySeq || 0) + 1); // a newer search always wins over an older, slower one
+      act.loading = true;
+      act.error = "";
+      try {
+        const q = new URLSearchParams();
+        if (act.category) q.set("category", act.category);
+        if (act.search.trim()) q.set("search", act.search.trim());
+        if (!reset && act.logs.length) q.set("before", act.logs[act.logs.length - 1].id);
+        const r = await api.get(`/activity${q.toString() ? "?" + q : ""}`);
+        if (seq !== this.activitySeq) return;
+        act.logs = reset ? r.logs : act.logs.concat(r.logs);
+        act.more = r.more;
+        act.categories = r.categories || act.categories;
+        act.keepDays = r.keep_days || act.keepDays;
+      } catch (e) {
+        if (seq !== this.activitySeq) return;
+        act.error = e.message;
+        if (reset) act.logs = [];
+      }
+      act.loading = false;
+    },
+    activityDay(at) {
+      return this.formatDate(new Date(at).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }));
+    },
+    activityTime(at) {
+      return new Date(at).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
+    },
+    // Barangay Cache page: pick images and deleted accounts of THIS barangay, then delete them for good
+    async loadCache() {
+      if (!this.isSuper || !this.me?.brgy_id) return;
+      const c = this.cache;
+      const base = `/barangays/${this.me.brgy_id}`;
+      c.loading = true;
+      c.imageError = "";
+      c.accountError = "";
+      this.freeCache();
+      const token = (this.cacheToken = (this.cacheToken || 0) + 1);
+      const [imgs, accs] = await Promise.allSettled([api.get(`${base}/cache/images`), api.get(`${base}/deleted-accounts`)]);
+      if (token !== this.cacheToken) return;
+      if (imgs.status === "fulfilled") {
+        c.images = imgs.value.images || [];
+        c.imageTotal = imgs.value.total || c.images.length;
+      } else {
+        c.images = [];
+        c.imageTotal = 0;
+        c.imageError = imgs.reason?.message || "Couldn't load the images.";
+      }
+      if (accs.status === "fulfilled") c.accounts = accs.value || [];
+      else {
+        c.accounts = [];
+        c.accountError = accs.reason?.message || "Couldn't load the deleted accounts.";
+      }
+      c.selImages = c.selImages.filter((p) => c.images.some((i) => i.pid === p));
+      c.selAccounts = c.selAccounts.filter((id) => c.accounts.some((x) => x.id === id));
+      c.loading = false;
+      this.loadCacheThumbs(token);
+    },
+    // thumbnails: 4 at a time, stops when the page is left
+    async loadCacheThumbs(token) {
+      const c = this.cache;
+      const todo = c.images.map((i) => i.pid).filter((p) => !c.thumbs[p]);
+      const worker = async () => {
+        while (todo.length && token === this.cacheToken) {
+          const pid = todo.shift();
+          try {
+            const url = await api.blob(`/barangays/${this.me.brgy_id}/cache/image?pid=${encodeURIComponent(pid)}`);
+            if (token !== this.cacheToken) return URL.revokeObjectURL(url);
+            c.thumbs[pid] = url;
+          } catch (e) {
+            c.thumbs[pid] = "error";
+          }
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+    },
+    freeCache() {
+      const c = this.cache;
+      this.cacheToken = (this.cacheToken || 0) + 1;
+      Object.values(c.thumbs).forEach((u) => u && u !== "error" && URL.revokeObjectURL(u));
+      c.thumbs = {};
+      c.focus = null;
+      c.confirmOpen = false;
+      c.confirm = "";
+      c.confirmError = "";
+    },
+    cacheTab(tab) {
+      this.cache.tab = tab;
+      this.cache.focus = null;
+    },
+    cacheToggle(kind, id) {
+      const list = kind === "image" ? this.cache.selImages : this.cache.selAccounts;
+      const i = list.indexOf(id);
+      if (i >= 0) list.splice(i, 1);
+      else list.push(id);
+    },
+    cacheToggleAll() {
+      const c = this.cache;
+      if (c.tab === "images") c.selImages = this.cacheTabAllSelected ? [] : c.images.map((i) => i.pid);
+      else c.selAccounts = this.cacheTabAllSelected ? [] : c.accounts.map((x) => x.id);
+    },
+    cacheFocus(kind, item) {
+      this.cache.focus = { kind, id: kind === "image" ? item.pid : item.id };
+      if (kind === "image" && window.innerWidth < 1100 && this.cache.thumbs[item.pid] && this.cache.thumbs[item.pid] !== "error") {
+        this.zoomPhoto = this.cache.thumbs[item.pid]; // phones: no side panel, show the photo big
+      }
+    },
+    cacheOpenConfirm(mode) {
+      const c = this.cache;
+      c.mode = mode;
+      c.confirm = "";
+      c.confirmError = "";
+      c.confirmOpen = true;
+    },
+    cacheCancelConfirm() {
+      const c = this.cache;
+      c.confirmOpen = false;
+      c.confirm = "";
+      c.confirmError = "";
+    },
+    async cacheDelete() {
+      const c = this.cache;
       if (c.busy) return;
       c.busy = true;
-      c.error = "";
+      c.confirmError = "";
+      const base = `/barangays/${this.me.brgy_id}`;
+      const parts = [];
       try {
-        const r = await api.post(`/barangays/${this.me.brgy_id}/clear-cache`, { confirm: c.confirm });
-        this.cacheBox = { open: false, confirm: "", busy: false, error: "" };
-        this.notify(`Cleared ${r.images_removed} photo${r.images_removed === 1 ? "" : "s"}. ${r.requests_reset} waiting request${r.requests_reset === 1 ? "" : "s"} must be sent again.`);
+        const all = c.mode === "all";
+        if (all ? c.imageTotal : c.selImages.length) {
+          const r = await api.post(`${base}/cache/delete-images`, all ? { all: true, confirm: c.confirm } : { pids: c.selImages, confirm: c.confirm });
+          parts.push(`Deleted ${r.images_removed} image${r.images_removed === 1 ? "" : "s"}${r.requests_reset ? `. ${r.requests_reset} waiting request${r.requests_reset === 1 ? "" : "s"} must be sent again` : ""}`);
+        }
+        if (all ? c.accounts.length : c.selAccounts.length) {
+          const r = await api.post(`${base}/purge-deleted`, all ? { confirm: c.confirm } : { ids: c.selAccounts, confirm: c.confirm });
+          parts.push(`Removed ${r.removed} deleted account${r.removed === 1 ? "" : "s"} for good${r.kept ? `, ${r.kept} could not be removed yet` : ""}${r.more ? ", run it again for the rest" : ""}`);
+        }
+        c.selImages = [];
+        c.selAccounts = [];
+        c.confirmOpen = false;
+        c.confirm = "";
+        c.busy = false;
+        this.notify(parts.join(". ") || "Nothing to delete");
+        await this.loadCache();
         await this.loadVerifRequests();
       } catch (e) {
-        c.error = e.message;
+        c.confirmError = parts.length ? `${parts.join(". ")}. Then: ${e.message}` : e.message;
         c.busy = false;
+        if (parts.length) await this.loadCache();
       }
+    },
+    cacheSlot(slot) {
+      return { front: "Front of ID", back: "Back of ID", selfie: "Selfie with ID", proof: "Proof of residency" }[slot] || "Unlinked photo";
+    },
+    cacheStatusClass(s) {
+      return s === "Pending Review" ? "status-pending" : s === "Approved" ? "status-done" : s === "Rejected" ? "status-rejected" : "status-submitted";
+    },
+    // Emergency SMS (Barangay Settings, Super Admin)
+    async loadSms() {
+      if (!this.isSuper || !this.me?.brgy_id) return;
+      try {
+        const r = await api.get(`/barangays/${this.me.brgy_id}/sms`);
+        this.smsBox = { ...this.smsBox, ...r, loaded: true, busy: false };
+      } catch (e) {
+        this.smsBox = { ...this.smsBox, loaded: true, busy: false };
+      }
+    },
+    async toggleSms() {
+      const box = this.smsBox;
+      if (box.busy || !this.isSuper) return;
+      box.busy = true;
+      try {
+        const r = await api.patch(`/barangays/${this.me.brgy_id}/sms`, { enabled: !box.enabled });
+        this.smsBox = { ...box, ...r, busy: false };
+        this.notify(r.enabled ? "Emergency SMS is on" : "Emergency SMS is off");
+      } catch (e) {
+        box.busy = false;
+        this.notify(e.message);
+      }
+    },
+    // Short line added to the "published" toast after an Emergency post
+    smsSummary() {
+      const s = this.smsNote;
+      this.smsNote = null;
+      if (!s || s.status === "off") return "";
+      if (s.status === "sent") return `. SMS sent to ${s.sent} resident${s.sent === 1 ? "" : "s"}${s.total > s.sent ? " of " + s.total : ""}`;
+      if (s.status === "none") return ". No SMS sent, no resident has a valid mobile number";
+      return ". SMS could not be sent, the alert is still posted in the app";
     },
     async saveSettings() {
       try {
@@ -2773,9 +3012,11 @@ createApp({
       if (window.ResizeObserver) new ResizeObserver(setHeaderHeight).observe(bar);
       window.addEventListener("resize", setHeaderHeight);
     }
-    // Poll every minute (residents: notifications + account standing, staff: the tables).
+    // Poll every 5 seconds (residents: notifications + account standing, staff: the tables).
     // Skipped while the tab is hidden, and refreshed right away when the user comes back.
-    setInterval(() => this.refreshLive(), 10000);
+    setInterval(() => this.refreshLive(), 5000);
+    window.addEventListener("online", () => this.refreshLive());
+    window.addEventListener("focus", () => this.refreshLive());
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") this.refreshLive();
     });
