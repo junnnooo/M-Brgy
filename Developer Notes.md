@@ -1,11 +1,55 @@
 # kaBRGY
 ## Be Heared, Be Transparent, Be Notified, Your Barangay Is Just One Click Away
-## Verion: 3.2.4
+## Verion: 3.2.5
 
 This is the Developer Notes Tab that shows the progress of the build and how it grows,
 as well as the remarks each developers had after their own update.
 
 This will serve as a guide for other developers!
+## Version: 3.2.5 (FACE OF BARANGAY UPDATE)
+Barangays can now set up how they appear to residents. The logo, name and details are used on the resident home page and the announcements. This compiles every update from the Barangay Profile files (phase 35) until now.
+ 
+    (+) Barangay settings is now a full profile page with two tabs, like Resident Details
+        >   Bio tab: the barangay profile, in two columns so it fits the screen with little scrolling
+        >   Settings tab: Emergency SMS and Clear Cache
+    (+) What admins can set in the Bio tab
+        >   Barangay logo: upload, change or remove. It is cropped to a square and shown as a circle. JPG, PNG or WEBP
+        >   Official name, and an optional Display name. If a display name is set, residents see it instead of the official name
+        >   Optional short description (up to 240 characters)
+        >   Official address and office hours
+        >   Optional contact details: contact number, emergency hotline, email and Facebook page link
+        >   A small preview of how the name and logo look
+        >   The Save button stays off until something changes
+    (+) Who can use it
+        >   Super Admins, and staff who were given the Settings section, can edit the Bio and use the Emergency SMS switch
+        >   Only Clear Cache (and the Barangay Cache page) is for Super Admins only
+        >   Super Admins can now change the barangay name too (before it was the Owner only)
+    (+) Where residents see it
+        >   Home page: the logo beside the name plate, the display name, and the contact number, hotline, email, Facebook link and description under the hall info (phone numbers and email are tappable)
+        >   Announcements: the logo and display name on every post (as the post header on phones, and a small "from" line on PC)
+    (+) Residents see changes by themselves, without reloading, a few seconds after an admin saves
+    (+) The server checks everything again: name required, lengths, phone numbers, email, the Facebook link must be facebook.com, and the logo must be the barangay's own upload
+    (+) Added GET /api/barangays/:id/profile (public, only the profile fields) and POST /api/barangays/:id/logo/sign (logo upload, 15 per hour per account)
+    (~) The logo is saved in Cloudinary in the folder m-brgy/logos, one per barangay. A new logo replaces the old one, and removing it deletes the file
+ 
+    FIXES
+    (~) Fixed: staff with the Settings section could not use the Emergency SMS switch or see the Settings tab. Now only Clear Cache is blocked for them, on the page and on the server
+    (~) Fixed: the Upload logo button was white on a white page and only showed when hovered. It now has a dark outline and dark text, and Remove matches
+ 
+    FILES
+    (+) Added server/migrations/007_barangay_profile.sql
+    (↑) Updated server/routes/barangays.js, server/utils/cloudinary.js (LOGO_ROOT, logoPublicId)
+    (~) Updated client/app/index.html, app.js, api.js and style.css. Version tag is now ?v=3.2.5
+ 
+    HOW TO SET UP
+    (+) Run 007_barangay_profile.sql in the Supabase SQL Editor before deploying
+    (+) Cloudinary keys must already be set on the server (the logo upload uses them)
+    (*) Without migration 007 the page still saves the name, address and office hours, and tells you to run it for the rest
+ 
+    (*) The login and sign up pages still say kaBRGY, because we don't know the barangay before sign in
+    (*) The logo does not show on the staff panel yet, only on the resident side and in the settings
+    (*) Tested with a pretend database and pretend Cloudinary. Please try a logo upload with a test account first
+
 ## Version: 3.2.4 (ACTIVITY LOG)
 Super Admins and the Owner can now see a record of everything that happens in the portal.
 

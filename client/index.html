@@ -12,9 +12,11 @@
   <link rel="icon" href="assets/logos/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,700..900&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="landing.css" />
-  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <link rel="preconnect" href="https://unpkg.com" crossorigin />
+  <!-- Pinned version: "vue@3" made the CDN redirect to the newest release on every cold load -->
+  <script defer src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
 </head>
 <body>
 
@@ -26,71 +28,86 @@
   </div>
 </div>
 <script>
+/* Loading screen
+   Stays up until EVERYTHING is ready, or until MAX_WAIT_MS passes, whichever comes first.
+   "Everything" means: the page has loaded, the app has started, every <img> on the page has
+   finished (loaded or failed), the fonts are in, and anything the app asked to wait for
+   through window.kbLoader.hold(promise), such as the barangay locations from the server. */
 (function () {
   // ---- Settings ----------------------------------------------------------------------------
-  var FIRST_VISIT_MIN_MS = 5000;
-  var MAX_WAIT_MS = 10000;
-  var FADE_MS = 450;
+  var MAX_WAIT_MS = 10000;      // the longest anyone waits, even if something is still loading
+  var MIN_SHOW_MS = 0;          // optional: keep the screen up at least this long on a first visit
+  var FADE_MS = 450;            // fade-out length (keep in step with the CSS)
   var SEEN_KEY = "kabrgy-landing-loader-seen";
   // ------------------------------------------------------------------------------------------
 
   var root = document.documentElement;
   var cover = document.getElementById("kb-loader");
   if (!cover) {
-    root.classList.remove("kb-loading"); 
-    return; 
-  }
-
-  var holds = [];
-  window.kbLoader = { 
-    hold: function (p) { 
-      holds.push(Promise.resolve(p).catch(function () {})); 
-    } 
-  };
-
-  var firstVisit = /[?&]loader=1(&|$)/.test(location.search);
-  try { 
-    if (!sessionStorage.getItem(SEEN_KEY)) firstVisit = true; 
-  } catch (e) {
-
+    root.classList.remove("kb-loading");
+    return;
   }
 
   var started = Date.now();
   var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  var once = function (target, type) {
+    return new Promise(function (r) { target.addEventListener(type, r, { once: true }); });
+  };
 
-  var pageLoaded = document.readyState === "complete"
-    ? Promise.resolve()
-    : new Promise(function (r) { window.addEventListener("load", r, { once: true }); });
-
+  // The app can ask the loading screen to wait for something extra
+  var holds = [];
+  window.kbLoader = {
+    hold: function (p) { holds.push(Promise.resolve(p).catch(function () {})); }
+  };
+  // A hold added while others are settling is waited for too
   var settleHolds = function () {
     var count = holds.length;
     return Promise.all(holds).then(function () { return holds.length > count ? settleHolds() : null; });
   };
 
-  var ready = pageLoaded.then(function () {
-    return Promise.all([document.fonts ? document.fonts.ready : null, settleHolds()]);
+  // Every image on the page (hero photos, logos on other pages, footer), except the loader's own
+  var imagesSettled = function () {
+    var pending = [].slice.call(document.images)
+      .filter(function (img) { return !cover.contains(img) && !img.complete; })
+      .map(function (img) {
+        return new Promise(function (r) {
+          img.addEventListener("load", r, { once: true });
+          img.addEventListener("error", r, { once: true }); // a missing image must not block the page
+        });
+      });
+    return Promise.all(pending);
+  };
+
+  var pageLoaded = document.readyState === "complete" ? Promise.resolve() : once(window, "load");
+  var appStarted = once(document, "kb-app-mounted");
+
+  // Check the images only after the app has drawn its own (the hero photos are added by the app)
+  var everythingReady = Promise.all([pageLoaded, appStarted]).then(function () {
+    return Promise.all([document.fonts ? document.fonts.ready : null, imagesSettled(), settleHolds()]);
   });
 
-  function lift() {
-    try { 
-      sessionStorage.setItem(SEEN_KEY, "1"); 
-    } catch (e) {
+  var firstVisit = /[?&]loader=1(&|$)/.test(location.search);
+  try {
+    if (!sessionStorage.getItem(SEEN_KEY)) firstVisit = true;
+  } catch (e) { /* private mode: treat as a first visit */ }
 
-    }
+  function lift() {
+    try { sessionStorage.setItem(SEEN_KEY, "1"); } catch (e) { /* ignore */ }
     root.classList.remove("kb-loading");
+    document.dispatchEvent(new Event("kb-loader-lift"));
     cover.classList.add("is-hiding");
-    setTimeout(function () {
-       cover.remove(); 
-      }, FADE_MS + 60);
+    setTimeout(function () { cover.remove(); }, FADE_MS + 60);
   }
 
-  Promise.race([ready, wait(MAX_WAIT_MS)])
+  // Whichever comes first: everything loaded, or the time limit
+  Promise.race([everythingReady, wait(MAX_WAIT_MS)])
     .catch(function () {})
     .then(function () {
-      var left = firstVisit ? FIRST_VISIT_MIN_MS - (Date.now() - started) : 0;
+      var left = firstVisit ? MIN_SHOW_MS - (Date.now() - started) : 0;
       return left > 0 ? wait(left) : null;
     })
     .then(function () {
+      // two frames, so the page underneath has painted before the cover fades
       return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); });
     })
     .then(lift);
@@ -124,7 +141,14 @@
       <section id="home" class="hero">
         <div class="hero-inner">
           <div class="hero-copy">
-            <h1>Get barangay business done from home.</h1>
+            <div class="slogan" role="group" aria-roledescription="carousel" aria-label="kaBRGY highlights"
+               @pointerenter="onSloganPointer($event, true)" @pointerleave="onSloganPointer($event, false)">
+              <h1 class="slogan-stage" :class="{live: loaderDone}">
+                <span v-for="(words, i) in sloganWords" :key="i" class="slogan-slide" :class="{active: i === slogan, final: i === sloganWords.length - 1}" :aria-hidden="i === slogan ? null : 'true'">
+                  <template v-for="(w, j) in words" :key="j"><span class="w" :class="{brand: i === sloganWords.length - 1 && j === 0}"><span class="wi" :style="{'--i': j}">{{w}}</span></span>{{' '}}</template>
+                </span>
+              </h1>
+            </div>
             <p class="hero-lead">Request a document, pick a pickup time, report a problem on your street, and read what the hall is announcing.</p>
             <hr class="hero-rule" />
             <p class="hero-cta">Get Started Today!</p>
@@ -134,11 +158,12 @@
             </div>
           </div>
 
-          <!-- Hero photos live in assets/image/ (image_1.jpg, image_2.jpg, image_3.jpg) -->
-          <div class="hero-slices" aria-hidden="true">
-            <div class="slice" style="--img:url(assets/image/image_1.jpg)"></div>
-            <div class="slice" style="--img:url(assets/image/image_2.jpg)"></div>
-            <div class="slice" style="--img:url(assets/image/image_3.jpg)"></div>
+          <!-- Hero photos: one per slogan, set in SLOGANS (landing.js). They follow the slogan carousel:
+               the current slogan's photo grows while the others shrink. -->
+          <div class="hero-slices" :class="{live: loaderDone}" :style="{'--count': slogans.length}" aria-hidden="true">
+            <div v-for="(s, i) in slogans" :key="i" class="slice" :class="{'is-active': i === slogan}">
+              <img :src="s.image" alt="" decoding="async" :fetchpriority="i === 0 ? 'high' : null" />
+            </div>
           </div>
         </div>
       </section>
@@ -199,7 +224,7 @@
     <!-- CONTACT US -->
     <section v-show="page==='contact'" class="page-col contact">
       <div class="page-hero">
-        <img class="page-hero-logo" src="assets/logos/full_logo.png" alt="" aria-hidden="true" />
+        <img class="page-hero-logo" src="assets/logos/full_logo.png" alt="" aria-hidden="true" decoding="async" />
         <h2 class="page-hero-title">Contact Us</h2>
         <p class="page-hero-lead">Any question? Reach out to us and we'll get back to you shortly.</p>
 
@@ -260,7 +285,7 @@
     <!-- ABOUT -->
     <section v-show="page==='about'" class="page-col about">
       <div class="page-hero">
-        <img class="page-hero-logo" src="assets/logos/full_logo.png" alt="" aria-hidden="true" />
+        <img class="page-hero-logo" src="assets/logos/full_logo.png" alt="" aria-hidden="true" decoding="async" />
         <h2 class="page-hero-title">About kaBRGY</h2>
         <p class="page-hero-lead">kaBRGY is a community-centered website for residents who need faster and more efficient action from their barangay officials. Instead of going to the barangay hall for every transaction, residents can request documents, schedule appointments, report community concerns, and receive announcements and emergency alerts online. It also gives barangay officials and admins one place to verify residents, process requests, and respond to reports.</p>
       </div>
@@ -307,7 +332,7 @@
 
   <footer class="site-footer">
     <div class="footer-brand">
-      <img class="footer-logo" src="assets/logos/logo.png" alt="kaBRGY logo" />
+      <img class="footer-logo" src="assets/logos/logo.png" alt="kaBRGY logo" decoding="async" />
       <div class="footer-text">
         <b>kaBRGY</b>
         <small>Better-connected communities.</small>
@@ -317,6 +342,6 @@
   </footer>
 
 </div>
-<script src="landing.js"></script>
+<script defer src="landing.js"></script>
 </body>
 </html>

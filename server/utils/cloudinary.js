@@ -15,6 +15,11 @@ export const VERIFICATION_FORMATS = "jpg,jpeg,png,webp";
 export const MAX_VERIFICATION_BYTES = 5 * 1024 * 1024;
 
 // Photos of concern reports (1 to 3 per report). Private as well: only the resident and barangay staff see them.
+// Barangay profile pictures (public, one per barangay, replaced when a new one is uploaded)
+export const LOGO_ROOT = "m-brgy/logos";
+export const LOGO_FORMATS = "jpg,jpeg,png,webp";
+export const logoPublicId = (brgyId) => `${LOGO_ROOT}/${brgyId}`;
+
 export const REPORT_ROOT = "m-brgy/reports";
 export const REPORT_FORMATS = "jpg,jpeg,png,webp";
 export const MAX_REPORT_PHOTOS = 3;

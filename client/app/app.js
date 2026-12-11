@@ -158,7 +158,15 @@ const blankVerif = () => ({
   progress: "",
   error: "",
 });
-const defaultSettings = () => ({ name: "kaBRGY", address: "", hours: "" });
+const defaultSettings = () => ({
+  name: "kaBRGY", display: "", logo: "", address: "", hours: "", contact: "", email: "", facebook: "", hotline: "", about: "",
+});
+// The public barangay profile from the server, in the shape the screens use
+const settingsFromProfile = (p) => ({
+  name: p.brgy_name || "", display: p.display_name || "", logo: p.logo_url || "", address: p.address || "",
+  hours: p.office_hours || "", contact: p.contact_number || "", email: p.email || "", facebook: p.facebook_url || "",
+  hotline: p.emergency_hotline || "", about: p.about || "",
+});
 const blankSignup = () => ({ first_name: "", last_name: "", email: "", brgy_id: "", password: "", confirm: "" });
 const blankChange = () => ({ current: "", next: "", confirm: "" });
 const blankPost = () => ({ title: "", type: "Announcement", body: "", date: todayString() });
@@ -190,6 +198,11 @@ createApp({
       cache: { tab: "images", images: [], imageTotal: 0, accounts: [], loading: false, imageError: "", accountError: "", selImages: [], selAccounts: [], focus: null, thumbs: {}, confirmOpen: false, confirm: "", busy: false, confirmError: "", mode: "selected" },
       smsBox: { loaded: false, enabled: false, ready: true, configured: true, max: 40, busy: false },
       settings: defaultSettings(),
+      settingsDraft: defaultSettings(),
+      logoDraft: { file: null, preview: "", remove: false },
+      settingsTab: "bio",
+      settingsBusy: false,
+      settingsReady: true,
 
       // Data Lists: loaded from the API on boot or when the barangay changes
       locations: [],
@@ -331,6 +344,23 @@ createApp({
     role() {
       if (!this.me) return null;
       return this.me.is_staff ? "admin" : "resident";
+    },
+    /* the name residents see: the display name if the barangay set one */
+    brgyLabel() {
+      return this.settings.display || this.settings.name || "Barangay Hall";
+    },
+    canEditSettings() {
+      return this.can("settings");
+    },
+    /* the picture shown in the settings form (a new one that is not saved yet, or the saved one) */
+    logoShown() {
+      if (this.logoDraft.remove) return "";
+      return this.logoDraft.preview || this.settings.logo || "";
+    },
+    settingsDirty() {
+      const a = this.settingsDraft, b = this.settings;
+      return ["name", "display", "address", "hours", "contact", "email", "facebook", "hotline", "about"].some((k) => (a[k] || "") !== (b[k] || ""))
+        || Boolean(this.logoDraft.file) || this.logoDraft.remove;
     },
     /* super admin (the "Admin" role, the Owner too) */
     isSuper() {
@@ -752,7 +782,7 @@ createApp({
       this.docSelected = [];
       this.reportSelected = [];
       if (this.adminPage === "accounts") this.queueModLoad(0);
-      if (this.adminPage === "settings") this.loadSms();
+      if (this.adminPage === "settings") { this.settingsTab = "bio"; this.openSettingsForm(); this.loadSms(); }
       if (this.adminPage === "activity") this.loadActivity(true);
       if (this.adminPage === "cache") {
         Object.assign(this.cache, { tab: "images", selImages: [], selAccounts: [] }); // a fresh start every time the page opens
@@ -814,7 +844,20 @@ createApp({
       this.applyMe(me);
       if (me.must_change_password) return; // the server only answers /auth/me until the password is changed
       await this.loadAll();
+      await this.loadBarangayProfile();
       if (this.role === "resident") { this.loadVerification(true); this.loadUpdate(true); }
+    },
+    // The barangay's picture, display name, address, hours and contact details (public, so it is its own call)
+    async loadBarangayProfile() {
+      const id = this.me && this.me.brgy_id;
+      if (!id) return;
+      try {
+        const p = await api.get(`/barangays/${id}/profile`);
+        Object.assign(this.settings, settingsFromProfile(p));
+        this.settingsReady = p.ready !== false;
+      } catch (e) {
+        /* keep what we have, the next poll tries again */
+      }
     },
     applyMe(me) {
       this.me = me;
@@ -833,11 +876,11 @@ createApp({
       };
       this.warningAck = !me.deactivated && me.warnings.some((w) => !w.seen);
       if (me.barangay) {
-        this.settings = {
+        Object.assign(this.settings, {
           name: me.barangay.brgy_name,
           address: me.barangay.address || "",
           hours: me.barangay.office_hours || "",
-        };
+        });
       }
     },
     standingOf(me) {
@@ -868,11 +911,11 @@ createApp({
         }
         if (me.verified && this.upd.status && this.upd.status.pending) await this.loadUpdate(true);
         if (me.barangay) {
-          this.settings = {
+          Object.assign(this.settings, {
             name: me.barangay.brgy_name,
             address: me.barangay.address || "",
             hours: me.barangay.office_hours || "",
-          };
+          });
         }
         if (!me.deactivated && me.warnings.some((w) => !w.seen)) this.warningAck = true;
       } catch (e) {
@@ -960,6 +1003,7 @@ createApp({
         Object.assign(this, { posts, alerts, requests, reports });
         await this.refreshTracked();
         await this.refreshServices();
+        await this.loadBarangayProfile();
       } catch (e) {
         /* the next poll will try again */
       }
@@ -2903,7 +2947,7 @@ createApp({
     },
     // Emergency SMS (Barangay Settings, Super Admin)
     async loadSms() {
-      if (!this.isSuper || !this.me?.brgy_id) return;
+      if (!this.can("settings") || !this.me?.brgy_id) return;
       try {
         const r = await api.get(`/barangays/${this.me.brgy_id}/sms`);
         this.smsBox = { ...this.smsBox, ...r, loaded: true, busy: false };
@@ -2913,7 +2957,7 @@ createApp({
     },
     async toggleSms() {
       const box = this.smsBox;
-      if (box.busy || !this.isSuper) return;
+      if (box.busy || !this.can("settings")) return;
       box.busy = true;
       try {
         const r = await api.patch(`/barangays/${this.me.brgy_id}/sms`, { enabled: !box.enabled });
@@ -2933,18 +2977,54 @@ createApp({
       if (s.status === "none") return ". No SMS sent, no resident has a valid mobile number";
       return ". SMS could not be sent, the alert is still posted in the app";
     },
+    // Fill the form from what is saved (also forgets a picture that was picked but not saved)
+    openSettingsForm() {
+      if (this.logoDraft.preview) URL.revokeObjectURL(this.logoDraft.preview);
+      this.logoDraft = { file: null, preview: "", remove: false };
+      this.settingsDraft = { ...this.settings };
+      this.loadBarangayProfile().then(() => { if (!this.settingsDirty) this.settingsDraft = { ...this.settings }; });
+    },
+    // Pick a picture: checked and shown right away, uploaded only when Save is pressed
+    pickLogo(e) {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!f) return;
+      if (!["image/jpeg", "image/png", "image/webp"].includes(f.type)) return this.notify("Only JPG, PNG or WEBP logos are allowed.");
+      if (f.size > 8 * 1024 * 1024) return this.notify("That logo is too large (8 MB at most).");
+      if (this.logoDraft.preview) URL.revokeObjectURL(this.logoDraft.preview);
+      this.logoDraft = { file: f, preview: URL.createObjectURL(f), remove: false };
+    },
+    removeLogo() {
+      if (this.logoDraft.preview) URL.revokeObjectURL(this.logoDraft.preview);
+      this.logoDraft = { file: null, preview: "", remove: Boolean(this.settings.logo) };
+    },
     async saveSettings() {
+      if (!this.canEditSettings || this.settingsBusy) return;
+      this.settingsBusy = true;
       try {
-        if (!this.isSuper) return;
-        const s = await api.patch(`/barangays/${this.me.brgy_id}`, {
-          brgy_name: this.settings.name,
-          address: this.settings.address,
-          office_hours: this.settings.hours,
-        });
-        this.settings = { name: s.brgy_name, address: s.address || "", hours: s.office_hours || "" };
-        this.notify("Barangay settings saved");
+        const d = this.settingsDraft;
+        const body = {
+          brgy_name: d.name,
+          display_name: d.display,
+          address: d.address,
+          office_hours: d.hours,
+          contact_number: d.contact,
+          email: d.email,
+          facebook_url: d.facebook,
+          emergency_hotline: d.hotline,
+          about: d.about,
+        };
+        if (this.logoDraft.file) body.logo_url = await api.uploadBarangayLogo(this.me.brgy_id, this.logoDraft.file);
+        else if (this.logoDraft.remove) body.logo_url = "";
+        const p = await api.patch(`/barangays/${this.me.brgy_id}`, body);
+        Object.assign(this.settings, settingsFromProfile(p));
+        this.settingsReady = p.ready !== false;
+        this.openSettingsForm();
+        this.notify(p.note || "Barangay settings saved");
       } catch (e) {
         this.notify(e.message);
+      } finally {
+        this.settingsBusy = false;
       }
     },
 

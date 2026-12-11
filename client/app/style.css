@@ -5964,3 +5964,201 @@ tr.row-link:focus-visible {
   .activity-table td.empty-cell { display: block; }
   .activity-table td.empty-cell::before { content: none; }
 }
+
+
+/* 3.2.5: Barangay profile (picture, display name, contact details) */
+.brgy-head { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+.brgy-head .plate { margin-bottom: 0; }
+.brgy-logo { flex: none; width: 52px; height: 52px; overflow: hidden; background: var(--white); border: 2px solid rgba(255, 255, 255, .5); border-radius: 50%; }
+.brgy-logo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hall-info dd a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.brgy-about { max-width: 52ch; margin-top: 14px; color: #cbd7f2; font-size: .95rem; }
+.ann-from { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .9rem; font-weight: 600; margin-right: auto; margin-left: 10px; }
+.ann-from img { width: 22px; height: 22px; object-fit: cover; border-radius: 50%; }
+.ann-page .post-avatar.has-logo img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 760px) { .ann-from { display: none; } }
+
+.brgy-form { display: grid; gap: 18px; max-width: 720px; }
+.brgy-photo { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.brgy-photo-frame { display: grid; flex: none; place-items: center; width: 96px; height: 96px; overflow: hidden; background: var(--white); border: 2px solid var(--ink); border-radius: 50%; }
+.brgy-photo-frame img { width: 100%; height: 100%; object-fit: cover; }
+.brgy-photo-frame.empty { background: var(--line); color: var(--muted); font: 800 2.2rem/1 var(--display); border-style: dashed; }
+.brgy-photo-actions { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.brgy-photo-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.brgy-photo-pick { position: relative; cursor: pointer; }
+.brgy-photo-pick:focus-within { outline: 3px solid var(--sign, #f4c430); outline-offset: 2px; }
+.brgy-group { display: grid; gap: 14px; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.brgy-group legend { padding: 0 6px; font-weight: 800; }
+.brgy-group label small { display: block; margin-top: 4px; }
+.brgy-group label small.muted:first-child { display: inline; }
+.brgy-group textarea { width: 100%; resize: vertical; }
+.brgy-preview { padding: 12px 14px; border: 1px dashed var(--line); border-radius: 10px; }
+.brgy-preview-row { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.brgy-preview-row > span:last-child { display: grid; min-width: 0; }
+.brgy-preview-avatar { display: grid; flex: none; place-items: center; width: 46px; height: 46px; overflow: hidden; background: var(--line); border: 1px solid var(--line); border-radius: 50%; }
+.brgy-preview-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.brgy-form .btn[disabled] { opacity: .55; cursor: not-allowed; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.brgy-group label { margin-bottom: 0; }
+.form-card .brgy-photo-pick { display: inline-flex; margin: 0; align-items: center; }
+.brgy-photo-pick .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+
+/* 3.2.5: settings tabs (Bio / Settings) and a two-column Bio so it fits the screen */
+.settings-tabs { margin: 0 0 18px; }
+.brgy-form { max-width: none; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 18px 24px; }
+.brgy-col { display: grid; gap: 18px; min-width: 0; align-content: start; }
+.brgy-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.brgy-foot .brgy-preview { flex: 1 1 320px; max-width: 460px; }
+.brgy-foot .btn-primary { min-width: 200px; }
+.brgy-group { gap: 10px; padding: 14px 16px; }
+@media (max-width: 900px) {
+  .brgy-form { grid-template-columns: 1fr; }
+  .brgy-foot .btn-primary { width: 100%; }
+}
+.brgy-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.brgy-pair label { min-width: 0; }
+@media (max-width: 520px) { .brgy-pair { grid-template-columns: 1fr; } }
+.brgy-photo-frame { width: 80px; height: 80px; }
+.brgy-group input, .brgy-group textarea { padding: 9px 12px; }
+.brgy-form { gap: 14px 24px; }
+.settings-panel > p { margin-bottom: 12px; }
+.brgy-photo-pick, .brgy-photo-buttons .btn-ghost { color: var(--ink); background: var(--white); border: 2px solid var(--field); font-weight: 700; cursor: pointer; }
+.brgy-photo-pick:hover, .brgy-photo-buttons .btn-ghost:hover { border-color: var(--hall); color: var(--hall); }
+
+/* ==========================================================================
+   GET VERIFIED wizard: form fields (Step 1 - Your details)
+   The wizard is not inside .form-card, so its labels and inputs were falling back to the
+   browser's plain look. These rules give them the same look as the rest of the site
+   (.form-card + .me-page). Scoped to .verif-form so no other page is touched.
+   Steps 2-4 keep their own styles: .verif-field and .verif-consent are left out on purpose.
+   ========================================================================== */
+.verif-form > label:not(.verif-field):not(.verif-consent),
+.verif-form .form-three > label {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.verif-form > label:not(.verif-field):not(.verif-consent) :is(input, select),
+.verif-form .form-three > label :is(input, select) {
+  display: block;
+  width: 100%;
+  min-width: 0; /* lets date and select fields shrink inside the grid instead of overflowing */
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 12px 14px;
+  background: var(--white);
+  border: 2px solid var(--field);
+  border-radius: 12px;
+  font-weight: 400;
+}
+.verif-form > label:not(.verif-field):not(.verif-consent) :is(input, select):focus,
+.verif-form .form-three > label :is(input, select):focus {
+  border-color: var(--hall);
+  outline: 3px solid var(--sign);
+  outline-offset: 0;
+}
+.verif-form > label:not(.verif-field):not(.verif-consent) input[readonly] {
+  background: var(--paper);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.verif-form > label:not(.verif-field):not(.verif-consent) input::placeholder,
+.verif-form .form-three > label input::placeholder {
+  color: #6b7794;
+  opacity: 1;
+}
+.verif-form .form-three {
+  gap: 0.9rem 12px;
+}
+@media (max-width: 640px) {
+  /* phones: one field per row, big enough to tap, 16px+ text so iPhones don't zoom in */
+  .verif-page .verif-form .form-three {
+    grid-template-columns: 1fr;
+    gap: 0.9rem;
+  }
+  .verif-form > label:not(.verif-field):not(.verif-consent),
+  .verif-form .form-three > label {
+    font-size: 1rem;
+  }
+  .verif-form > label:not(.verif-field):not(.verif-consent) :is(input, select),
+  .verif-form .form-three > label :is(input, select) {
+    min-height: 52px;
+    font-size: 1rem;
+  }
+}
+
+/* ==========================================================================
+   ACCOUNT UPDATE REQUEST form (My account > Resident verification > "Request a change to my details")
+   Its inputs had no styling, so they showed the browser's plain look inside the green box.
+   The form now sits on a white card and uses the same field look as the rest of the site.
+   Scoped to .upd-form (used only here). The staff screens that share .upd-actions are not touched.
+   ========================================================================== */
+.upd-form {
+  gap: 0.9rem;
+  padding: 16px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.upd-form .verif-hint {
+  margin: 0;
+}
+.upd-form label {
+  gap: 6px;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.upd-form :is(input, select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0; /* lets the date field and dropdowns shrink instead of overflowing */
+  min-height: 48px;
+  padding: 12px 14px;
+  background: var(--white);
+  border: 2px solid var(--field);
+  border-radius: 12px;
+  font-weight: 400;
+}
+.upd-form textarea {
+  min-height: 96px;
+  line-height: 1.4;
+  resize: vertical;
+}
+.upd-form :is(input, select, textarea):focus {
+  border-color: var(--hall);
+  outline: 3px solid var(--sign);
+  outline-offset: 0;
+}
+.upd-form :is(input, textarea)::placeholder {
+  color: #6b7794;
+  opacity: 1;
+}
+.upd-form .upd-actions {
+  gap: 0.6rem;
+}
+@media (max-width: 640px) {
+  .upd-form {
+    max-width: none;
+    padding: 14px;
+  }
+  .upd-form label {
+    font-size: 1rem;
+  }
+  .upd-form :is(input, select) {
+    min-height: 52px;
+    font-size: 1rem; /* 16px+ stops iPhones from zooming in on tap */
+  }
+  .upd-form textarea {
+    font-size: 1rem;
+  }
+  .upd-form .upd-actions {
+    flex-direction: column;
+  }
+  .upd-form .upd-actions .btn {
+    width: 100%;
+    min-height: 52px;
+  }
+}

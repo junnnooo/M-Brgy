@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=3.2.4" />
+  <link rel="stylesheet" href="style.css?v=3.2.5" />
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 </head>
 <body>
@@ -349,7 +349,10 @@
             <small>{{ new Date().getHours() < 12 ? 'Good morning,' : (new Date().getHours() < 18 ? 'Good afternoon,' : 'Good evening,') }}</small>
             <b>{{resident.first_name}}</b>
           </div>
-          <div class="plate">{{settings.name}}</div>
+          <div class="brgy-head">
+            <span v-if="settings.logo" class="brgy-logo"><img :src="settings.logo" alt="" @error="$event.target.parentElement.style.display='none'" /></span>
+            <div class="plate">{{brgyLabel}}</div>
+          </div>
           <h1>Get barangay business done from home.</h1>
           <p>Request a document, pick a pickup time, report a problem on your street, track the progress of both, and read what the hall is announcing.</p>
           
@@ -389,7 +392,28 @@
               <dt>Open</dt>
               <dd>{{settings.hours}}</dd>
             </div>
+
+            <div v-if="settings.contact">
+              <dt>Contact</dt>
+              <dd><a :href="'tel:' + settings.contact.replace(/[^0-9+]/g, '')">{{settings.contact}}</a></dd>
+            </div>
+
+            <div v-if="settings.hotline">
+              <dt>Emergency hotline</dt>
+              <dd><a :href="'tel:' + settings.hotline.replace(/[^0-9+]/g, '')">{{settings.hotline}}</a></dd>
+            </div>
+
+            <div v-if="settings.email">
+              <dt>Email</dt>
+              <dd><a :href="'mailto:' + settings.email">{{settings.email}}</a></dd>
+            </div>
+
+            <div v-if="settings.facebook">
+              <dt>Facebook</dt>
+              <dd><a :href="settings.facebook" target="_blank" rel="noopener noreferrer">Visit our page</a></dd>
+            </div>
           </dl>
+          <p v-if="settings.about" class="brgy-about">{{settings.about}}</p>
 
         </div>
         <div class="board" aria-label="Notice board">
@@ -542,9 +566,9 @@
 
           <!-- phones: post-style header (hidden on PC/laptop) -->
           <div class="post-head">
-            <span class="post-avatar" aria-hidden="true"><img src="../assets/logos/logo.png" alt="" /></span>
+            <span :class="['post-avatar',{'has-logo':settings.logo}]" aria-hidden="true"><img :src="settings.logo || '../assets/logos/logo.png'" alt="" /></span>
             <span class="post-who">
-              <b>{{ settings.name || 'Barangay Hall' }}</b>
+              <b>{{ brgyLabel }}</b>
               <small>
                 <span v-if="a.type==='Emergency'" class="pin-label">Pinned</span>
                 {{ relativeDate(a.date) }} · {{ a.type }}
@@ -555,6 +579,10 @@
 
           <div class="announcement-card-top">
             <span class="tag" :class="a.type==='Emergency'?'tag-red':'tag-teal'">{{a.type}}</span>
+            <span class="ann-from">
+              <img v-if="settings.logo" :src="settings.logo" alt="" />
+              {{brgyLabel}}
+            </span>
             <span class="muted">{{formatDate(a.date)}}</span>
           </div>
 
@@ -3008,28 +3036,104 @@
         <div class="panel-heading">
           <h3>Barangay settings</h3>
         </div>
-        
-        <p>Update the office address and office hours shown to residents.<template v-if="!me.is_owner"> The barangay name can only be changed by the Owner.</template></p>
-        <p v-if="!isSuper" class="form-note" role="note">Only a Super Admin can save these settings.</p>
-        <form class="form-card settings-form" @submit.prevent="saveSettings">
 
-          <label>Barangay / community name
-            <input v-model="settings.name" required placeholder="e.g. Barangay San Isidro" :readonly="!me.is_owner" />
-          </label>
-          
-          <label>Office address
-            <input v-model="settings.address" placeholder="Barangay hall address" :readonly="!isSuper" />
-          </label>
-          
-          <label>Office hours
-            <input v-model="settings.hours" placeholder="Monday–Friday, 8:00 AM–5:00 PM" :readonly="!isSuper" />
-          </label>
-          
-          <button v-if="isSuper" class="btn btn-primary" type="submit">Save settings</button>
-        
+        <div v-if="canEditSettings" class="obj-tabs settings-tabs" role="tablist" aria-label="Barangay settings">
+          <button type="button" role="tab" id="stab-bio" :aria-selected="settingsTab==='bio'" :class="{active:settingsTab==='bio'}" @click="settingsTab='bio'">Bio</button>
+          <button type="button" role="tab" id="stab-settings" :aria-selected="settingsTab==='settings'" :class="{active:settingsTab==='settings'}" @click="settingsTab='settings'">Settings</button>
+        </div>
+
+        <template v-if="settingsTab==='bio' || !canEditSettings">
+        <p>This is how your barangay appears to residents: on their home page, the announcements and the notices.</p>
+        <p v-if="!canEditSettings" class="form-note" role="note">You can see these settings but you don't have access to change them.</p>
+        <p v-else-if="!settingsReady" class="form-note" role="note">The database is not ready for the logo and the new details yet. Run 007_barangay_profile.sql in Supabase first. The name, address and office hours still save.</p>
+
+        <form class="form-card settings-form brgy-form" @submit.prevent="saveSettings">
+
+          <div class="brgy-col">
+          <div class="brgy-photo">
+            <span :class="['brgy-photo-frame',{empty:!logoShown}]">
+              <img v-if="logoShown" :src="logoShown" alt="Barangay logo" />
+              <span v-else aria-hidden="true">{{ (settingsDraft.display || settingsDraft.name || 'B').trim().charAt(0).toUpperCase() }}</span>
+            </span>
+            <div class="brgy-photo-actions">
+              <b>Barangay logo</b>
+              <small class="muted">Upload your barangay logo or seal. A square image works best. JPG, PNG or WEBP.</small>
+              <div v-if="canEditSettings" class="brgy-photo-buttons">
+                <label class="btn btn-ghost brgy-photo-pick">
+                  {{ logoShown ? 'Change logo' : 'Upload logo' }}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden" @change="pickLogo" />
+                </label>
+                <button v-if="logoShown" type="button" class="btn btn-ghost" @click="removeLogo">Remove</button>
+              </div>
+              <small v-if="logoDraft.file" class="muted">New logo picked. Press Save settings to use it.</small>
+              <small v-else-if="logoDraft.remove" class="muted">The logo will be removed when you save.</small>
+            </div>
+          </div>
+
+          <fieldset class="brgy-group">
+            <legend>Name</legend>
+            <label>Official name
+              <input v-model="settingsDraft.name" required maxlength="80" placeholder="e.g. Barangay San Isidro" :readonly="!canEditSettings" />
+            </label>
+            <label>Display name <small class="muted">(optional)</small>
+              <input v-model="settingsDraft.display" maxlength="60" placeholder="e.g. San Isidro Barangay Hall" :readonly="!canEditSettings" />
+              <small class="muted">If you fill this in, residents see it instead of the official name.</small>
+            </label>
+            <label>Short description <small class="muted">(optional)</small>
+              <textarea v-model="settingsDraft.about" rows="2" maxlength="240" placeholder="A line or two about your barangay" :readonly="!canEditSettings"></textarea>
+            </label>
+          </fieldset>
+          </div>
+
+          <div class="brgy-col">
+          <fieldset class="brgy-group">
+            <legend>Barangay hall</legend>
+            <label>Official address
+              <input v-model="settingsDraft.address" maxlength="200" placeholder="Barangay hall address" :readonly="!canEditSettings" />
+            </label>
+            <label>Office hours
+              <input v-model="settingsDraft.hours" maxlength="120" placeholder="Monday–Friday, 8:00 AM–5:00 PM" :readonly="!canEditSettings" />
+            </label>
+          </fieldset>
+
+          <fieldset class="brgy-group">
+            <legend>Contact <small class="muted">(all optional)</small></legend>
+            <div class="brgy-pair"><label>Contact number
+              <input v-model="settingsDraft.contact" type="tel" maxlength="20" placeholder="e.g. (038) 411 1234" :readonly="!canEditSettings" />
+            </label>
+            <label>Emergency hotline
+              <input v-model="settingsDraft.hotline" type="tel" maxlength="20" placeholder="e.g. 0917 123 4567" :readonly="!canEditSettings" />
+            </label></div>
+            <div class="brgy-pair">
+            <label>Email
+              <input v-model="settingsDraft.email" type="email" maxlength="120" placeholder="barangay@example.com" :readonly="!canEditSettings" />
+            </label>
+            <label>Facebook page
+              <input v-model="settingsDraft.facebook" maxlength="200" placeholder="facebook.com/yourbarangay" :readonly="!canEditSettings" />
+            </label></div>
+          </fieldset>
+          </div>
+
+          <div class="brgy-foot">
+          <div class="brgy-preview" aria-label="How residents see the name">
+            <small class="muted">Preview</small>
+            <div class="brgy-preview-row">
+              <span class="brgy-preview-avatar"><img v-if="logoShown" :src="logoShown" alt="" /><b v-else>{{ (settingsDraft.display || settingsDraft.name || 'B').trim().charAt(0).toUpperCase() }}</b></span>
+              <span>
+                <b>{{ settingsDraft.display || settingsDraft.name || 'Barangay Hall' }}</b>
+                <small class="muted">{{ settingsDraft.address || 'Barangay hall address' }}</small>
+              </span>
+            </div>
+          </div>
+
+          <button v-if="canEditSettings" class="btn btn-primary" type="submit" :disabled="settingsBusy || !settingsDirty">{{ settingsBusy ? 'Saving…' : 'Save settings' }}</button>
+          </div>
+
         </form>
+        </template>
 
-        <div v-if="isSuper" class="sms-card">
+        <template v-if="canEditSettings && settingsTab==='settings'">
+        <div class="sms-card">
           <h4>Emergency SMS <small class="muted">(optional)</small></h4>
           <p>When this is on, posting an Emergency alert also sends a short text to the verified residents of this barangay who have a mobile number. It is sent through TextBee using the barangay's own Android phone, so that phone needs signal, load and the TextBee app open. The alert is always posted in the app, even if the text fails.</p>
           <label class="sms-switch">
@@ -3046,6 +3150,7 @@
           <p>Opens the Barangay Cache page. There you can see every saved verification image and every deleted account of this barangay, pick the ones to delete, or delete everything. This cannot be undone.</p>
           <button type="button" class="btn btn-danger-outline" @click="adminPage='cache'">Clear Cache</button>
         </div>
+        </template>
 
       </section>
 
@@ -3345,8 +3450,8 @@
 
 </div>
 
-<script src="api.js?v=3.2.4"></script>
-<script src="app.js?v=3.2.4"></script>
+<script src="api.js?v=3.2.5"></script>
+<script src="app.js?v=3.2.5"></script>
 
 </body>
 </html>

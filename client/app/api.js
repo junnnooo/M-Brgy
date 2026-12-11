@@ -191,6 +191,42 @@ const api = {
     return file;
   },
 
+  // The barangay's profile picture: cropped to a square, sent straight to Cloudinary (public, one per barangay).
+  // Returns the picture's address to send with the settings.
+  async uploadBarangayLogo(brgyId, file) {
+    if (!file) throw new Error("No picture selected.");
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) throw new Error("Only JPG, PNG or WEBP pictures are allowed.");
+    let blob = file;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const side = Math.min(bitmap.width, bitmap.height);
+      const size = Math.min(512, side);
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      canvas.getContext("2d").drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
+      if (bitmap.close) bitmap.close();
+      const out = await new Promise((done) => canvas.toBlob(done, "image/png"));
+      if (out) blob = new File([out], "logo.png", { type: "image/png" });
+    } catch (e) {
+      throw new Error("Couldn't read that picture. Try another one.");
+    }
+    if (blob.size > MAX_IMAGE_MB * 1024 * 1024) throw new Error(`That picture is too large (max ${MAX_IMAGE_MB} MB).`);
+
+    const { upload_url, ...fields } = await this.post(`/barangays/${brgyId}/logo/sign`, {});
+    const form = new FormData();
+    for (const [key, value] of Object.entries(fields)) form.append(key, value);
+    form.append("file", blob); // the file goes last
+    let res;
+    try {
+      res = await fetch(upload_url, { method: "POST", body: form });
+    } catch (e) {
+      throw new Error("Couldn't reach the image service. Check your connection.");
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data.error && data.error.message) || "Picture upload failed. Please try again.");
+    return data.secure_url;
+  },
+
   // Sends ONE private verification photo (slot: front, back, selfie or proof) straight to Cloudinary.
   // The server gives the signature and the private folder. Returns the public_id to send to /verification/submit.
   uploadVerificationPhoto(file, slot) {

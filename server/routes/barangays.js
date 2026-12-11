@@ -2,7 +2,8 @@ import { Router } from "express";
 import { supabase } from "../utils/supabase.js";
 import { accountsById, canTouchBarangay, check, fullName, httpError } from "../utils/helpers.js";
 import { Readable } from "node:stream";
-import { requireAuth, requireSuper } from "../middleware/auth.js";
+import { requireAuth, requireStaff, requireSuper } from "../middleware/auth.js";
+import cloudinary, { LOGO_FORMATS, LOGO_ROOT, logoPublicId } from "../utils/cloudinary.js";
 import {
   VERIFICATION_ROOT, VERIFICATION_SLOTS, deleteBarangayVerificationImages, deletePhotosById, listBarangayVerificationPhotos, privateImageUrl,
 } from "../utils/cloudinary.js";
@@ -13,6 +14,14 @@ import { wipeVerificationRecords } from "../utils/verification.js";
 const router = Router();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Barangay settings (profile, logo, Emergency SMS): Super Admins and staff who were given the Settings section.
+// Clear Cache and the deleted-account tools stay Super Admin only (requireSuper).
+function requireSettings(req, res, next) {
+  if (!req.isStaff) throw httpError(403, "Barangay staff access only.");
+  if (!req.isSuper && !req.sections.includes("settings")) throw httpError(403, "You don't have access to Barangay settings.");
+  next();
+}
+
 async function ownBarangay(req) {
   const id = String(req.params.id); // 10-digit text code, never a number
   if (!/^\d{10}$/.test(id)) throw httpError(404, "Barangay not found.");
@@ -20,33 +29,165 @@ async function ownBarangay(req) {
   return id;
 }
 
-// Barangay settings: name, hall address, office hours
-//                    Super Admins save their own barangay. Only the Owner can change the name.
-router.patch("/:id", requireAuth, requireSuper, async (req, res) => {
-  const id = await ownBarangay(req);
-  const { brgy_name, address, office_hours } = req.body ?? {};
-
-  const changes = { address: address?.trim() ?? "", office_hours: office_hours?.trim() ?? "" };
-  if (req.isAdmin) {
-    if (!brgy_name?.trim()) throw httpError(400, "Barangay name is required.");
-    changes.brgy_name = brgy_name.trim();
-  }
-
-  const updated = check(
-    await supabase.from("barangays").update(changes).eq("brgy_id", id).select("brgy_name, address, office_hours").single(),
-  );
-  res.json(updated);
+// ---- Barangay profile: picture, name, display name, address, office hours and contact details ----
+const PROFILE_COLUMNS = "brgy_name, display_name, logo_url, address, office_hours, contact_number, email, facebook_url, emergency_hotline, about";
+const toProfile = (r = {}) => ({
+  brgy_name: r.brgy_name ?? "",
+  display_name: r.display_name ?? "",
+  logo_url: r.logo_url ?? "",
+  address: r.address ?? "",
+  office_hours: r.office_hours ?? "",
+  contact_number: r.contact_number ?? "",
+  email: r.email ?? "",
+  facebook_url: r.facebook_url ?? "",
+  emergency_hotline: r.emergency_hotline ?? "",
+  about: r.about ?? "",
 });
 
-// Emergency SMS switch (Super Admin). Off by default. Needs barangays.sms_alerts (migration 005).
-router.get("/:id/sms", requireAuth, requireSuper, async (req, res) => {
+// Public (no sign-in): what residents and visitors see about a barangay. Never anything private.
+// If migration 007 has not been run yet, the new fields come back empty and the old ones still work.
+router.get("/:id/profile", async (req, res) => {
+  const id = String(req.params.id);
+  if (!/^\d{10}$/.test(id)) throw httpError(404, "Barangay not found.");
+  let r = await supabase.from("barangays").select(PROFILE_COLUMNS).eq("brgy_id", id).maybeSingle();
+  let ready = true;
+  if (r.error) {
+    ready = false;
+    r = await supabase.from("barangays").select("brgy_name, address, office_hours").eq("brgy_id", id).maybeSingle();
+  }
+  if (r.error || !r.data) throw httpError(404, "Barangay not found.");
+  res.set("Cache-Control", "no-store");
+  res.json({ ...toProfile(r.data), ready });
+});
+
+const clean = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max + 1);
+const PHONE = /^[0-9+()\-\s]{7,20}$/;
+const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/;
+const FB_HOST = /^(www\.|m\.|web\.)?(facebook\.com|fb\.com|fb\.me)$/i;
+
+function checkProfile(b, id) {
+  const out = {};
+  const name = clean(b.brgy_name, 80);
+  if (!name) throw httpError(400, "Barangay name is required.");
+  if (name.length > 80) throw httpError(400, "The barangay name is too long (80 characters at most).");
+  out.brgy_name = name;
+
+  const display = clean(b.display_name, 60);
+  if (display.length > 60) throw httpError(400, "The display name is too long (60 characters at most).");
+  out.display_name = display || null;
+
+  const address = clean(b.address, 200);
+  if (address.length > 200) throw httpError(400, "The address is too long (200 characters at most).");
+  out.address = address;
+
+  const hours = clean(b.office_hours, 120);
+  if (hours.length > 120) throw httpError(400, "The office hours are too long (120 characters at most).");
+  out.office_hours = hours;
+
+  for (const [key, label] of [["contact_number", "contact number"], ["emergency_hotline", "emergency hotline"]]) {
+    const v = clean(b[key], 20);
+    if (v && !PHONE.test(v)) throw httpError(400, `Please enter a valid ${label}.`);
+    out[key] = v || null;
+  }
+
+  const email = clean(b.email, 120).toLowerCase();
+  if (email && !EMAIL.test(email)) throw httpError(400, "Please enter a valid email address.");
+  out.email = email || null;
+
+  let fb = clean(b.facebook_url, 200);
+  if (fb) {
+    if (!/^https?:\/\//i.test(fb)) fb = `https://${fb}`;
+    let u;
+    try { u = new URL(fb); } catch { throw httpError(400, "Please enter a valid Facebook page link."); }
+    if (!["https:", "http:"].includes(u.protocol) || !FB_HOST.test(u.hostname)) {
+      throw httpError(400, "The Facebook link must be a facebook.com page.");
+    }
+    fb = `https://${u.hostname}${u.pathname}${u.search}`.slice(0, 200);
+  }
+  out.facebook_url = fb || null;
+
+  const about = String(b.about ?? "").replace(/[ \t]+/g, " ").trim();
+  if (about.length > 240) throw httpError(400, "The short description is too long (240 characters at most).");
+  out.about = about || null;
+
+  // Picture: only an image this barangay uploaded itself, in its own logo spot. "" removes it.
+  if (b.logo_url !== undefined) {
+    const url = String(b.logo_url ?? "").trim();
+    if (!url) out.logo_url = null;
+    else {
+      const cloud = process.env.CLOUDINARY_CLOUD_NAME;
+      const ok = cloud
+        && url.length < 300
+        && url.startsWith(`https://res.cloudinary.com/${cloud}/image/upload/`)
+        && new RegExp(`/${LOGO_ROOT}/${id}\\.(jpg|jpeg|png|webp)$`).test(url);
+      if (!ok) throw httpError(400, "That picture is not valid. Please upload it again.");
+      out.logo_url = url;
+    }
+  }
+  return out;
+}
+
+// A signature for the barangay's profile picture. The picture is public (residents see it) and always goes
+// to the same spot, so a new one replaces the old one. A few signatures per account per hour.
+const signLog = new Map();
+router.post("/:id/logo/sign", requireAuth, requireSettings, async (req, res) => {
+  const id = await ownBarangay(req);
+  if (!id) throw httpError(400, "Your account isn't assigned to a barangay.");
+  const now = Date.now();
+  const recent = (signLog.get(req.account.account_id) ?? []).filter((t) => now - t < 3600_000);
+  if (recent.length >= 15) throw httpError(429, "Too many upload attempts. Please try again in an hour.");
+  signLog.set(req.account.account_id, [...recent, now]);
+
+  const params = {
+    timestamp: Math.round(now / 1000),
+    public_id: logoPublicId(id),
+    overwrite: "true",
+    invalidate: "true",
+    allowed_formats: LOGO_FORMATS,
+  };
+  const signature = cloudinary.utils.api_sign_request(params, process.env.CLOUDINARY_API_SECRET);
+  res.json({
+    upload_url: `https://api.cloudinary.com/v1_1/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload`,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    signature,
+    ...params,
+  });
+});
+
+// Super Admins, and staff who have the Settings section, save the profile of their own barangay.
+router.patch("/:id", requireAuth, requireSettings, async (req, res) => {
+  const id = await ownBarangay(req);
+  const changes = checkProfile(req.body ?? {}, id);
+
+  const before = await supabase.from("barangays").select("logo_url").eq("brgy_id", id).maybeSingle();
+  const r = await supabase.from("barangays").update(changes).eq("brgy_id", id).select(PROFILE_COLUMNS).single();
+  if (r.error) {
+    // The new columns are missing: save the three old fields so the page still works
+    if (/column|schema/i.test(r.error.message ?? "")) {
+      const old = check(
+        await supabase.from("barangays").update({ brgy_name: changes.brgy_name, address: changes.address, office_hours: changes.office_hours })
+          .eq("brgy_id", id).select("brgy_name, address, office_hours").single(),
+      );
+      return res.json({ ...toProfile(old), ready: false, note: "Run 007_barangay_profile.sql in Supabase to save the picture and the other details." });
+    }
+    throw httpError(500, "Couldn't save the settings.");
+  }
+  // The picture was removed: delete the old file too (best effort, never blocks the save)
+  if (changes.logo_url === null && before.data?.logo_url) {
+    try { await cloudinary.uploader.destroy(`${LOGO_ROOT}/${id}`, { invalidate: true }); } catch { /* ignore */ }
+  }
+  res.json({ ...toProfile(r.data), ready: true });
+});
+
+// Emergency SMS switch (Super Admins and staff with the Settings section). Off by default. Needs barangays.sms_alerts (migration 005).
+router.get("/:id/sms", requireAuth, requireSettings, async (req, res) => {
   const id = await ownBarangay(req);
   const r = await supabase.from("barangays").select("sms_alerts").eq("brgy_id", id).maybeSingle();
   // No column yet: show the switch as off and tell the client to run the migration
   res.json({ enabled: Boolean(r.data?.sms_alerts), ready: !r.error, configured: smsConfigured(), max: maxPerAlert() });
 });
 
-router.patch("/:id/sms", requireAuth, requireSuper, async (req, res) => {
+router.patch("/:id/sms", requireAuth, requireSettings, async (req, res) => {
   const id = await ownBarangay(req);
   const { enabled } = req.body ?? {};
   if (typeof enabled !== "boolean") throw httpError(400, "Send { enabled: true } or { enabled: false }.");
