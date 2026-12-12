@@ -191,9 +191,14 @@
           </div>
 
           <div v-if="barangays.length" class="finder-results">
-            <ul class="brgy-list">
+            <ul class="brgy-grid">
               <li v-for="b in visibleBarangays" :key="b.brgy_id">
-                <button type="button" class="brgy-btn">{{b.brgy_name}}</button>
+                <button type="button" class="brgy-card" @click="openBarangay(b)">
+                  <span class="brgy-logo" :class="{'is-placeholder': !b.logo_url}">
+                    <img :src="logoSrc(b)" alt="" width="96" height="96" loading="lazy" decoding="async" @error="onLogoError" />
+                  </span>
+                  <span class="brgy-name">{{b.display_name || b.brgy_name}}</span>
+                </button>
               </li>
             </ul>
             <button v-if="barangays.length > collapsedCount" type="button" class="see-toggle" :aria-expanded="expanded" @click="expanded = !expanded">
@@ -220,6 +225,113 @@
       </section>
 
     </div>
+
+    <!-- BARANGAY PAGE (opens when a guest picks a barangay card) -->
+    <section v-if="page==='brgy' && selected" class="page-col bp" aria-labelledby="bp-title">
+      <button type="button" class="bp-back" @click="closeBarangay">
+        <span aria-hidden="true">←</span> Back to barangays
+      </button>
+
+      <div class="bp-layout">
+
+        <!-- Left: who this barangay is (stays in view on wide screens while the board scrolls) -->
+        <div class="bp-side">
+          <header class="bp-header">
+            <span class="brgy-logo bp-logo" :class="{'is-placeholder': !selected.logo_url}">
+              <img :src="logoSrc(selected)" alt="" width="132" height="132" decoding="async" @error="onLogoError" />
+            </span>
+            <div class="bp-heading">
+              <p class="bp-place" v-if="municipality && province">{{municipality.municipality_name}}, {{province.province_name}}</p>
+              <h2 id="bp-title" ref="bpTitle" tabindex="-1">{{selected.display_name || selected.brgy_name}}</h2>
+              <p class="bp-official" v-if="selected.display_name && selected.display_name !== selected.brgy_name">{{selected.brgy_name}}</p>
+            </div>
+          </header>
+
+          <section class="bp-info" aria-labelledby="bp-info-h">
+            <h3 id="bp-info-h">Information</h3>
+            <p v-if="profileLoading" class="bp-note" role="status">Loading details…</p>
+            <p v-else-if="profileFailed" class="bp-note" role="alert">
+              Can't load the details right now.
+              <button type="button" class="post-more" @click="loadProfile(selected.brgy_id)">Try again</button>
+            </p>
+            <template v-else>
+              <p v-if="profile && profile.about" class="bp-about">{{profile.about}}</p>
+              <ul v-if="facts.length" class="bp-facts">
+                <li v-for="f in facts" :key="f.key" class="fact" :class="{'is-urgent': f.urgent}">
+                  <span class="fact-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path v-for="(d, i) in f.icon" :key="i" :d="d" /></svg>
+                  </span>
+                  <span class="fact-text">
+                    <small>{{f.label}}</small>
+                    <a v-if="f.href" :href="f.href" :target="f.external ? '_blank' : null" :rel="f.external ? 'noopener noreferrer' : null">{{f.value}}</a>
+                    <b v-else>{{f.value}}</b>
+                  </span>
+                </li>
+              </ul>
+              <p v-if="!hasInfo" class="bp-note">This barangay hasn't added its details yet.</p>
+            </template>
+          </section>
+        </div>
+
+        <!-- Right: Bulletin Board (Announcements, Schedules and Emergencies as posts). Guests see the 3 newest. -->
+        <section class="bp-board" aria-labelledby="bp-board-h">
+          <div class="bp-board-head">
+            <h3 id="bp-board-h">Bulletin Board</h3>
+            <div class="bp-filters" role="group" aria-label="Show posts">
+              <button v-for="t in postTabs" :key="t.id" type="button" :aria-pressed="postTab === t.id ? 'true' : 'false'" @click="postTab = t.id">{{t.label}}</button>
+            </div>
+          </div>
+
+          <p v-if="postsLoading" class="bp-status" role="status">Loading posts…</p>
+          <div v-else-if="postsFailed" class="bp-status" role="alert">
+            <p>Can't load this barangay's posts right now.</p>
+            <button type="button" class="btn btn-ghost btn-sm" @click="loadPosts(selected.brgy_id)">Try again</button>
+          </div>
+          <p v-else-if="!shownPosts.length" class="bp-status bp-empty">{{emptyText}}</p>
+
+          <ul v-else class="bp-feed">
+            <li v-for="p in shownPosts" :key="p.key">
+              <article class="post" :class="'is-' + p.group">
+                <header class="post-head">
+                  <span class="brgy-logo post-avatar" :class="{'is-placeholder': !selected.logo_url}">
+                    <img :src="logoSrc(selected)" alt="" width="44" height="44" decoding="async" @error="onLogoError" />
+                  </span>
+                  <div class="post-who">
+                    <b>{{selected.display_name || selected.brgy_name}}</b>
+                    <span class="post-meta">
+                      <small>{{postDate(p)}}</small>
+                      <span class="post-tag">{{p.label}}</span>
+                      <span v-if="p.active" class="post-live">Active now</span>
+                    </span>
+                  </div>
+                </header>
+                <h4 class="post-title">{{p.title}}</h4>
+                <p class="post-body">{{postText(p)}}</p>
+                <button v-if="isLong(p)" type="button" class="post-more" :aria-expanded="openPosts[p.key] ? 'true' : 'false'" @click="openPosts[p.key] = !openPosts[p.key]">{{openPosts[p.key] ? 'See less' : 'See more'}}</button>
+              </article>
+            </li>
+
+            <!-- More than 3 posts: the rest is for people with an account -->
+            <li v-if="hiddenPosts > 0">
+              <aside class="bp-gate" aria-label="Create an account to see more posts">
+                <span class="bp-gate-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+                </span>
+                <div class="bp-gate-text">
+                  <b>{{hiddenPosts}} more {{hiddenPosts === 1 ? 'post' : 'posts'}} to read</b>
+                  <p>Create a free account to see every post from {{selected.display_name || selected.brgy_name}}, and to request documents and report concerns.</p>
+                </div>
+                <div class="bp-gate-actions">
+                  <a class="btn btn-primary btn-sm" href="app/?mode=signup">Create an account</a>
+                  <a class="btn btn-ghost btn-sm" href="app/">Log In</a>
+                </div>
+              </aside>
+            </li>
+          </ul>
+        </section>
+
+      </div>
+    </section>
 
     <!-- CONTACT US -->
     <section v-show="page==='contact'" class="page-col contact">
@@ -338,7 +450,7 @@
         <small>Better-connected communities.</small>
       </div>
     </div>
-    <span class="footer-copy">© 2026 kaBRGY · Version 3.1.1 · Latest Release  </span>
+    <span class="footer-copy">© 2026 kaBRGY · Version 3.2.5 · Latest Release  </span>
   </footer>
 
 </div>

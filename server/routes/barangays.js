@@ -3,6 +3,7 @@ import { supabase } from "../utils/supabase.js";
 import { accountsById, canTouchBarangay, check, fullName, httpError } from "../utils/helpers.js";
 import { Readable } from "node:stream";
 import { requireAuth, requireStaff, requireSuper } from "../middleware/auth.js";
+import { resetLocationsCache } from "./locations.js";
 import cloudinary, { LOGO_FORMATS, LOGO_ROOT, logoPublicId } from "../utils/cloudinary.js";
 import {
   VERIFICATION_ROOT, VERIFICATION_SLOTS, deleteBarangayVerificationImages, deletePhotosById, listBarangayVerificationPhotos, privateImageUrl,
@@ -168,6 +169,7 @@ router.patch("/:id", requireAuth, requireSettings, async (req, res) => {
         await supabase.from("barangays").update({ brgy_name: changes.brgy_name, address: changes.address, office_hours: changes.office_hours })
           .eq("brgy_id", id).select("brgy_name, address, office_hours").single(),
       );
+      resetLocationsCache();
       return res.json({ ...toProfile(old), ready: false, note: "Run 007_barangay_profile.sql in Supabase to save the picture and the other details." });
     }
     throw httpError(500, "Couldn't save the settings.");
@@ -176,6 +178,7 @@ router.patch("/:id", requireAuth, requireSettings, async (req, res) => {
   if (changes.logo_url === null && before.data?.logo_url) {
     try { await cloudinary.uploader.destroy(`${LOGO_ROOT}/${id}`, { invalidate: true }); } catch { /* ignore */ }
   }
+  resetLocationsCache();
   res.json({ ...toProfile(r.data), ready: true });
 });
 

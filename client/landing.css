@@ -108,7 +108,7 @@ a {
 }
 .btn:focus-visible,
 .top-nav button:focus-visible,
-.brgy-btn:focus-visible,
+.brgy-card:focus-visible,
 .see-toggle:focus-visible,
 select:focus-visible {
   outline: 3px solid var(--sign);
@@ -368,34 +368,57 @@ select:focus-visible {
   margin-top: 8px;
   border-top: 1px solid var(--sign);
 }
-.brgy-list {
-  margin: 0 auto;
-  padding: 0;
+/* Barangay cards: 4 per row, 3 on tablets, 2 on phones (landing.js uses the same widths) */
+.brgy-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 20px 0 4px;
   list-style: none;
-  max-width: 560px;
 }
-.brgy-list li {
-  padding: 8px 0;
-  text-align: center;
-  border-bottom: 1px solid var(--sign);
+.brgy-grid li {
+  display: flex; /* every card in a row gets the same height */
 }
-.brgy-btn {
-  display: block;
-  width: min(100%, 400px);
-  margin: 0 auto;
-  text-align: center;
-  padding: 6px 16px;
-  font: 400 0.95rem var(--body);
+.brgy-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 18px 10px 16px;
+  font: 700 0.9rem/1.35 var(--body);
   color: var(--ink);
-  background: #eef2f9;
-  border: 1px solid var(--field);
-  border-radius: 2px;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
-}
-.brgy-btn:hover {
   background: var(--white);
-  border-color: var(--hall);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  cursor: pointer;
+}
+.brgy-logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 96px;
+  height: 96px;
+  overflow: hidden;
+  background: #eef2f9;
+  border: 2px solid var(--field);
+  border-radius: 50%;
+}
+.brgy-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.brgy-logo.is-placeholder img {
+  object-fit: contain;
+  padding: 16px; /* keeps the kaBRGY graphic inside the circle */
+}
+.brgy-name {
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .see-toggle {
   display: block;
@@ -408,6 +431,465 @@ select:focus-visible {
 }
 .see-toggle:hover {
   color: var(--hall);
+}
+
+/* ---------- Barangay page ---------- */
+/* Phones and tablets: one column (banner, Information, then the Bulletin Board).
+   From 1000px up: two columns, and the left one stays in view while the board scrolls. */
+.bp {
+  max-width: 1120px;
+  padding: 0 clamp(16px, 5vw, 48px) clamp(40px, 7vw, 64px);
+}
+.bp-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 24px 0 16px;
+  padding: 8px 0;
+  font: 700 0.95rem var(--body);
+  color: var(--hall);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.bp-back:hover {
+  text-decoration: underline;
+}
+.bp-layout {
+  display: grid;
+  gap: 28px;
+  align-items: start;
+}
+/* The banner reads this column's own width, not the screen's */
+.bp-side {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* Banner: stacked and centred when the column is narrow, side by side when it has room */
+.bp-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 20px;
+  text-align: center;
+  background: var(--hall);
+  color: var(--white);
+  border-bottom: 3px solid var(--sign);
+  border-radius: 4px;
+}
+/* Two classes, so the card-size rules for .brgy-logo further down can't shrink it */
+.brgy-logo.bp-logo {
+  width: 104px;
+  height: 104px;
+  background: var(--white);
+  border-color: var(--sign);
+}
+.bp-heading {
+  min-width: 0;
+}
+.bp-place {
+  margin: 0 0 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sign);
+}
+.bp-heading h2 {
+  margin: 0;
+  font: 800 clamp(1.4rem, 5vw, 1.6rem)/1.12 var(--display);
+  font-stretch: 112%;
+  overflow-wrap: anywhere;
+}
+.bp-heading h2:focus {
+  outline: none;
+}
+.bp-official {
+  margin: 6px 0 0;
+  font-size: 0.95rem;
+  color: #dbe4f7;
+}
+@container (min-width: 440px) {
+  .bp-header {
+    flex-direction: row;
+    gap: 24px;
+    padding: 24px 28px;
+    text-align: left;
+  }
+}
+@container (min-width: 560px) {
+  .brgy-logo.bp-logo {
+    width: 132px;
+    height: 132px;
+  }
+  .bp-heading h2 {
+    font-size: 2rem;
+  }
+}
+
+/* Information (the barangay's public profile) */
+.bp-info {
+  margin-top: 16px;
+  padding: 18px 20px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.bp-info h3 {
+  margin: 0 0 12px;
+  font: 800 1.15rem/1.2 var(--display);
+  font-stretch: 110%;
+  color: var(--hall);
+}
+.bp-about {
+  margin: 0 0 14px;
+  padding-bottom: 14px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+.bp-facts {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fact {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.fact-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  color: var(--hall);
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.fact-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fact-text {
+  display: block;
+  min-width: 0;
+}
+.fact-text small {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.fact-text b,
+.fact-text a {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.fact-text a {
+  text-decoration: underline;
+  text-decoration-color: var(--field);
+  text-underline-offset: 3px;
+}
+.fact-text a:hover {
+  color: var(--hall);
+  text-decoration-color: var(--hall);
+}
+.fact-text a:focus-visible {
+  outline: 3px solid var(--sign);
+  outline-offset: 2px;
+}
+/* The emergency hotline stands out, in the same red as emergency posts */
+.fact.is-urgent .fact-icon {
+  color: #7a1b13;
+  background: #fdecea;
+  border-color: #f3c9c4;
+}
+.fact.is-urgent .fact-text a,
+.fact.is-urgent .fact-text b {
+  color: #7a1b13;
+}
+.bp-note {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* ---------- Bulletin Board ---------- */
+.bp-board {
+  min-width: 0;
+}
+.bp-board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--sign);
+}
+.bp-board-head h3 {
+  margin: 0;
+  font: 800 1.35rem/1.2 var(--display);
+  font-stretch: 110%;
+  color: var(--hall);
+}
+.bp-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bp-filters button {
+  padding: 6px 12px;
+  font: 700 0.82rem/1.2 var(--body);
+  color: var(--muted);
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.bp-filters button:hover {
+  color: var(--hall);
+  border-color: var(--field);
+}
+.bp-filters button[aria-pressed="true"] {
+  color: var(--white);
+  background: var(--hall);
+  border-color: var(--hall);
+}
+.bp-filters button:focus-visible,
+.bp-back:focus-visible,
+.post-more:focus-visible {
+  outline: 3px solid var(--sign);
+  outline-offset: 2px;
+}
+.bp-status {
+  margin: 28px 0 0;
+  color: var(--muted);
+  text-align: center;
+}
+.bp-status p {
+  margin: 0 0 12px;
+}
+.bp-empty {
+  padding: 36px 16px;
+  border: 1px dashed var(--field);
+  border-radius: 12px;
+}
+.bp-feed {
+  display: grid;
+  gap: 16px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A post, Facebook style: who and when, then the words */
+.post {
+  padding: 16px 18px 18px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.post.is-emergency {
+  box-shadow: inset 4px 0 0 #b3261e;
+}
+.post-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.brgy-logo.post-avatar {
+  width: 44px;
+  height: 44px;
+  border-width: 1px;
+}
+.brgy-logo.post-avatar.is-placeholder img {
+  padding: 7px;
+}
+.post-who {
+  min-width: 0;
+}
+.post-who b {
+  display: block;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.post-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin-top: 2px;
+}
+.post-meta small {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.post-tag {
+  padding: 1px 9px;
+  font: 700 0.72rem/1.6 var(--body);
+  color: var(--hall);
+  background: #eef2f9;
+  border-radius: 999px;
+}
+.is-schedule .post-tag {
+  color: var(--ink);
+  background: #fff3c4;
+}
+.is-emergency .post-tag {
+  color: #7a1b13;
+  background: #fdecea;
+}
+.post-live {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #b3261e;
+}
+.post-title {
+  margin: 0 0 6px;
+  font: 800 1.1rem/1.3 var(--display);
+  color: var(--hall);
+  overflow-wrap: anywhere;
+}
+.post-body {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.post-more {
+  margin-top: 6px;
+  padding: 4px 0;
+  font: 700 0.9rem var(--body);
+  color: var(--hall);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.post-more:hover {
+  text-decoration: underline;
+}
+.bp-note .post-more {
+  margin: 0 0 0 4px;
+}
+
+/* The prompt after the 3rd post */
+.bp-gate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 16px;
+  align-items: start;
+  padding: 20px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.bp-gate-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+  background: var(--sign);
+  border-radius: 50%;
+}
+.bp-gate-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bp-gate-text b {
+  display: block;
+  font: 800 1.05rem/1.3 var(--display);
+  color: var(--hall);
+}
+.bp-gate-text p {
+  margin: 4px 0 0;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.bp-gate-actions {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.btn-ghost {
+  color: var(--hall);
+  background: var(--white);
+  border-color: var(--hall);
+}
+.btn-ghost:hover {
+  background: #eef2f9;
+}
+
+/* Wide screens: two columns like the wireframe */
+@media (min-width: 1000px) {
+  .bp-layout {
+    grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
+    gap: 32px;
+  }
+}
+/* ...and the left column stays in view under the header while the board scrolls */
+@media (min-width: 1000px) and (min-height: 780px) {
+  .bp-side {
+    position: sticky;
+    top: calc(var(--header-h, 84px) + 16px);
+    max-height: calc(100vh - var(--header-h, 84px) - 32px); /* taller than the screen: scrolls by itself */
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+@media (max-width: 760px) {
+  .bp-filters button {
+    min-height: 40px;
+  }
+  .fact-text a {
+    padding: 2px 0; /* a little more to tap */
+  }
+}
+@media (max-width: 520px) {
+  .bp-info {
+    padding: 16px;
+  }
+  .post {
+    padding: 14px 14px 16px;
+  }
+  .bp-gate {
+    padding: 16px;
+  }
+  .bp-gate-actions {
+    grid-column: 1 / -1;
+  }
+  .bp-gate-actions .btn {
+    flex: 1 1 0;
+    text-align: center;
+  }
+  .bp-gate-actions .btn-primary {
+    flex-grow: 2;
+  }
 }
 
 /* ---------- Guide card ---------- */
@@ -832,9 +1314,6 @@ select:focus-visible {
   html {
     scroll-behavior: auto;
   }
-  .brgy-btn {
-    transition: none;
-  }
 }
 
 @media (max-width: 760px) {
@@ -1012,9 +1491,13 @@ kb-loader-pulse {
     max-width: none;
     min-height: 46px;
   }
-  .brgy-btn {
-    min-height: 44px;
-    padding: 10px 16px;
+  .brgy-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .brgy-logo {
+    width: 88px;
+    height: 88px;
   }
   .see-toggle {
     min-height: 44px;
@@ -1028,6 +1511,24 @@ kb-loader-pulse {
   }
   .footer-logo {
     height: 64px;
+  }
+}
+@media (max-width: 520px) {
+  .brgy-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .brgy-card {
+    gap: 10px;
+    padding: 14px 8px 12px;
+    font-size: 0.85rem;
+  }
+  .brgy-logo {
+    width: 72px;
+    height: 72px;
+  }
+  .brgy-logo.is-placeholder img {
+    padding: 12px;
   }
 }
 @media (max-width: 380px) {

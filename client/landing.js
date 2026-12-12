@@ -3,7 +3,26 @@
 const { createApp, nextTick } = Vue;
 
 const API_URL = location.port === "5173" ? "http://localhost:3000/api" : "/api";
-const COLLAPSED_COUNT = 5;
+const COLLAPSED_ROWS = 2; // rows of barangay cards shown before "See All"
+const LOGO_PLACEHOLDER = "assets/logos/graphic.png"; // for barangays without a picture yet
+
+const POSTS_SHOWN = 3;    // posts a guest sees on a barangay's Bulletin Board (the rest needs an account)
+const POST_PREVIEW = 240; // characters of a post shown before "See more"
+
+// Line icons for the Information panel (24 x 24, drawn with strokes)
+const ICONS = {
+  pin: ["M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z", "M12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"],
+  clock: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7v5l3.5 2"],
+  phone: ["M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"],
+  mail: ["M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", "m3 7 9 6 9-6"],
+  link: ["M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1", "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"],
+  alert: ["M12 3.5 2.8 19.5h18.4L12 3.5z", "M12 10v4.5", "M12 17.2h.01"],
+};
+
+// Cards per row on each screen size. Keep these widths in step with .brgy-grid in landing.css.
+const GRID_PHONE = window.matchMedia("(max-width: 520px)");
+const GRID_TABLET = window.matchMedia("(max-width: 760px)");
+const gridColumns = () => (GRID_PHONE.matches ? 2 : GRID_TABLET.matches ? 3 : 4);
 const SPY_OFFSET = 80; // px below the header where "Barangay" becomes the highlighted tab
 
 // Hero slogans: edit the words and how long each one stays (in seconds). They play in this
@@ -25,13 +44,35 @@ function decodeImage(url) {
   return img.decode().catch(() => {});
 }
 
+// Announcements (Schedules are announcements tagged "Schedule") and Emergency alerts become one list of posts, newest first
+function buildPosts(announcements, alerts) {
+  const now = Date.now();
+  const when = (d) => { const t = Date.parse(d); return Number.isNaN(t) ? 0 : t; };
+  const notes = announcements.map((a) => ({
+    ...a,
+    key: `a-${a.id}`,
+    group: /schedule/i.test(a.type || "") ? "schedule" : "announcement",
+    label: a.type || "Announcement",
+    ts: when(a.date),
+  }));
+  const emergencies = alerts.map((a) => ({
+    ...a,
+    key: `e-${a.id}`,
+    group: "emergency",
+    label: "Emergency",
+    ts: when(a.starts_at || a.date),
+    active: when(a.starts_at) <= now && (!a.expires_at || when(a.expires_at) > now),
+  }));
+  return [...notes, ...emergencies].sort((x, y) => y.ts - x.ts);
+}
+
 createApp({
   data() {
     return {
       page: "home",
       heroInView: true, // the hero is still on screen (watched by watchHero)
       atBottom: false,  // the page is scrolled to the very end (watched by watchFooter)
-      collapsedCount: COLLAPSED_COUNT,
+      columns: gridColumns(), // barangay cards per row (follows the screen size)
 
       // Hero slogan carousel
       slogans: SLOGANS,
@@ -50,6 +91,23 @@ createApp({
       provinceId: "",
       municipalityId: "",
       expanded: false,
+
+      // Barangay page (opens from a barangay card)
+      selected: null,
+      posts: [],
+      postsLoading: false,
+      postsFailed: false,
+      postTab: "all",
+      openPosts: {}, // posts whose "See more" is open
+      profile: null, // the barangay's public details (address, hours, contact...)
+      profileLoading: false,
+      profileFailed: false,
+      postTabs: [
+        { id: "all", label: "All" },
+        { id: "announcement", label: "Announcements" },
+        { id: "schedule", label: "Schedules" },
+        { id: "emergency", label: "Emergencies" },
+      ],
 
       // Contact form
       form: { name: "", email: "", message: "" },
@@ -73,8 +131,45 @@ createApp({
       return this.heroInView && !this.atBottom ? "home" : "barangay";
     },
     // The Highlighted Tab: follows the scroll on Home, otherwise the page itself
+    // (a barangay's own page counts as part of the Barangay tab)
     activeTab() {
+      if (this.page === "brgy") return "barangay";
       return this.page === "home" ? this.spy : this.page;
+    },
+    // Rows of the Information panel. Empty details are left out. The emergency hotline comes first.
+    facts() {
+      const p = this.profile;
+      if (!p) return [];
+      const tel = (v) => `tel:${String(v).replace(/[^\d+]/g, "")}`;
+      const fb = /^https?:\/\//i.test(p.facebook_url || "") ? p.facebook_url : "";
+      return [
+        { key: "hotline", label: "Emergency hotline", value: p.emergency_hotline, href: p.emergency_hotline && tel(p.emergency_hotline), icon: ICONS.alert, urgent: true },
+        { key: "address", label: "Address", value: p.address, icon: ICONS.pin },
+        { key: "hours", label: "Office hours", value: p.office_hours, icon: ICONS.clock },
+        { key: "phone", label: "Contact number", value: p.contact_number, href: p.contact_number && tel(p.contact_number), icon: ICONS.phone },
+        { key: "email", label: "Email", value: p.email, href: p.email && `mailto:${p.email}`, icon: ICONS.mail },
+        { key: "fb", label: "Facebook page", value: fb.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, ""), href: fb, external: true, icon: ICONS.link },
+      ].filter((f) => f.value);
+    },
+    hasInfo() {
+      return Boolean(this.profile && this.profile.about) || this.facts.length > 0;
+    },
+    filteredPosts() {
+      return this.postTab === "all" ? this.posts : this.posts.filter((p) => p.group === this.postTab);
+    },
+    shownPosts() {
+      return this.filteredPosts.slice(0, POSTS_SHOWN);
+    },
+    hiddenPosts() {
+      return Math.max(0, this.filteredPosts.length - POSTS_SHOWN);
+    },
+    emptyText() {
+      return {
+        all: "This barangay hasn't posted anything yet.",
+        announcement: "No announcements posted yet.",
+        schedule: "No schedules posted yet.",
+        emergency: "No emergency notices posted.",
+      }[this.postTab];
     },
     province() {
       return this.locations.find((p) => String(p.province_id) === String(this.provinceId));
@@ -88,8 +183,11 @@ createApp({
     barangays() {
       return this.municipality ? this.municipality.barangays || [] : [];
     },
+    collapsedCount() {
+      return this.columns * COLLAPSED_ROWS;
+    },
     visibleBarangays() {
-      return this.expanded ? this.barangays : this.barangays.slice(0, COLLAPSED_COUNT);
+      return this.expanded ? this.barangays : this.barangays.slice(0, this.collapsedCount);
     },
     statusText() {
       if (this.loadFailed) return "Can't load locations right now. Is the server running on port 3000?";
@@ -106,6 +204,9 @@ createApp({
     this.footerObserver = null;
     this.headerHeight = 0;
     this.onVisibilityChange = () => { this.tabHidden = document.hidden; };
+    this.onGridChange = () => { this.columns = gridColumns(); };
+    // The browser's Back button (and the phone's back gesture) closes the barangay page
+    this.onPopState = () => { if (this.page === "brgy") this.go("barangay"); };
   },
 
   watch: {
@@ -138,6 +239,81 @@ createApp({
     },
     onSloganPointer(e, inside) {
       if (e.pointerType === "mouse") this.sloganHold = inside; // touch has no "hover", so ignore it
+    },
+
+    /* ---------- Barangay page ---------- */
+    async openBarangay(b) {
+      this.selected = b;
+      this.page = "brgy";
+      this.postTab = "all";
+      this.openPosts = {};
+      this.loadPosts(b.brgy_id);
+      this.loadProfile(b.brgy_id);
+      history.pushState({ kbBrgy: true }, "", `#barangay/${b.brgy_id}`);
+      window.scrollTo({ top: 0 });
+      await nextTick();
+      if (this.$refs.bpTitle) this.$refs.bpTitle.focus({ preventScroll: true });
+    },
+    closeBarangay() {
+      // Went through openBarangay: step back in history (popstate then shows the list again)
+      if (history.state && history.state.kbBrgy) history.back();
+      else this.go("barangay");
+    },
+
+    /* ---------- Information panel ---------- */
+    // Public details of the barangay: GET /api/barangays/:id/profile needs no sign-in
+    async loadProfile(id) {
+      const run = (this.profileRun = (this.profileRun || 0) + 1);
+      this.profileLoading = true;
+      this.profileFailed = false;
+      this.profile = null;
+      let data = null;
+      try {
+        const res = await fetch(`${API_URL}/barangays/${encodeURIComponent(id)}/profile`);
+        if (!res.ok) throw new Error();
+        data = await res.json();
+      } catch (err) { /* the panel shows "Try again" */ }
+      if (run !== this.profileRun) return; // another barangay was opened in the meantime
+      this.profile = data;
+      this.profileFailed = !data;
+      this.profileLoading = false;
+    },
+
+    /* ---------- Bulletin Board posts ---------- */
+    async loadPosts(id) {
+      const run = (this.postsRun = (this.postsRun || 0) + 1);
+      this.postsLoading = true;
+      this.postsFailed = false;
+      this.posts = [];
+      const q = encodeURIComponent(id);
+      let posts = null;
+      try {
+        const [a, e] = await Promise.all([
+          fetch(`${API_URL}/announcements?brgy_id=${q}`),
+          fetch(`${API_URL}/alerts?brgy_id=${q}`),
+        ]);
+        if (!a.ok || !e.ok) throw new Error();
+        posts = buildPosts(await a.json(), await e.json());
+      } catch (err) { /* the board shows "Try again" */ }
+      if (run !== this.postsRun) return; // another barangay was opened in the meantime
+      this.posts = posts || [];
+      this.postsFailed = !posts;
+      this.postsLoading = false;
+    },
+    postDate(p) {
+      const d = String(p.date || "");
+      if (!/^\d{4}-\d{2}-\d{2}/.test(d)) return d;
+      return new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+    },
+    isLong(p) {
+      return String(p.body || "").trim().length > POST_PREVIEW;
+    },
+    postText(p) {
+      const body = String(p.body || "").trim();
+      if (this.openPosts[p.key] || body.length <= POST_PREVIEW) return body;
+      const cut = body.slice(0, POST_PREVIEW);
+      const space = cut.lastIndexOf(" ");
+      return (space > POST_PREVIEW * 0.6 ? cut.slice(0, space) : cut).trimEnd() + "…";
     },
 
     /* ---------- Navigation: show and hide ---------- */
@@ -203,6 +379,19 @@ createApp({
       this.expanded = false;
     },
 
+    // The barangay's own picture, resized by Cloudinary so a card never downloads the full upload
+    logoSrc(b) {
+      if (!b.logo_url) return LOGO_PLACEHOLDER;
+      return b.logo_url.replace("/image/upload/", "/image/upload/c_limit,w_240,h_240,f_auto,q_auto/");
+    },
+    // A picture that fails to load is swapped for the placeholder (once, so it can't loop)
+    onLogoError(e) {
+      const img = e.target;
+      if (img.getAttribute("src") === LOGO_PLACEHOLDER) return;
+      img.src = LOGO_PLACEHOLDER;
+      img.parentElement.classList.add("is-placeholder");
+    },
+
     async loadLocations() {
       try {
         const res = await fetch(`${API_URL}/locations`);
@@ -261,6 +450,9 @@ createApp({
     this.watchFooter();
     this.waitForLoader();
     document.addEventListener("visibilitychange", this.onVisibilityChange);
+    GRID_PHONE.addEventListener("change", this.onGridChange);
+    GRID_TABLET.addEventListener("change", this.onGridChange);
+    window.addEventListener("popstate", this.onPopState);
 
     // Everything starts loading right here. The loading screen waits for the locations and for
     // slogan 1's photo to be ready to draw (it also waits for every <img>, see index.html).
@@ -277,5 +469,8 @@ createApp({
     clearTimeout(this.sloganTimer);
     [this.headerObserver, this.heroObserver, this.footerObserver].forEach((o) => o && o.disconnect());
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
+    GRID_PHONE.removeEventListener("change", this.onGridChange);
+    GRID_TABLET.removeEventListener("change", this.onGridChange);
+    window.removeEventListener("popstate", this.onPopState);
   },
 }).mount("#app");
